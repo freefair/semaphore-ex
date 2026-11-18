@@ -29,8 +29,16 @@ describe('TaskForm rerun', () => {
     });
 
     expect(context.item).to.not.have.any.keys(
-      'id', 'status', 'created', 'start', 'end', 'user_id', 'schedule_id',
-      'assignment_generation', 'runner_assigned_at', 'recovery_reason',
+      'id',
+      'status',
+      'created',
+      'start',
+      'end',
+      'user_id',
+      'schedule_id',
+      'assignment_generation',
+      'runner_assigned_at',
+      'recovery_reason',
     );
     expect(context.item.message).to.equal('deploy again');
     expect(context.item.git_branch).to.equal('main');
