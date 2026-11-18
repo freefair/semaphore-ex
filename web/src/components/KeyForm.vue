@@ -211,6 +211,7 @@
             v-model:form="globalForm"
             :providers="globalSources"
             :loader-for="globalSourceLoader"
+            hide-source
           />
           <v-input
             :model-value="item.source_storage_key"
@@ -714,7 +715,8 @@ export default {
         mount: reference ? reference.mount : '',
         environment: reference ? (reference.environment || '') : '',
         path: reference ? reference.path : '',
-        version: reference ? reference.version : 0,
+        // Vault/OpenBao pin a version, Infisical reads the current one.
+        version: reference ? reference.version : Number((source && source.provider) !== 'infisical'),
         field: reference ? reference.field : '',
       };
     },

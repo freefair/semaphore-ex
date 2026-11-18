@@ -954,7 +954,7 @@ export default {
   infisicalPamRouteAccount: 'PAM account (folder/account)',
   infisicalPamRouteAccountInvalid: 'Folder and account, for example servers/web-1',
   infisicalPamNoRoutes: 'No hosts are routed. Tasks connect as without this storage.',
-  varGroupGlobalCredentials: 'Global credentials',
+  varGroupGlobalCredentials: 'Global credentials and secrets',
   varGroupGlobalCredentialsDenied: 'Your project role cannot reference global credentials. Existing references are shown read-only.',
   varGroupGlobalCredential: 'Credential',
   varGroupGlobalCredentialRequired: 'Select a credential',

@@ -1,6 +1,7 @@
 <template>
   <div data-testid="credential-reference-fields">
     <v-select
+      v-if="!hideSource"
       :model-value="sourceKey"
       :items="sourceItems"
       item-title="title"
@@ -164,6 +165,8 @@ export default {
     // Returns the SecretLocationPicker loader of a provider; the default
     // browses as a credential administrator.
     loaderFor: { type: Function, default: providerLoader },
+    // The source was chosen before the fields opened; it is not offered again.
+    hideSource: Boolean,
   },
   data() {
     return { manual: false };

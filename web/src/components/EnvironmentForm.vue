@@ -714,6 +714,7 @@
                 v-model:form="secretPickerForm"
                 :providers="secretSources || []"
                 :loader-for="secretSourceLoader"
+                hide-source
               />
             </DialogForm>
           </template>
@@ -735,6 +736,14 @@
 
 .EnvCredentialRow > .EnvCredentialRemove {
   width: 38px;
+}
+
+// A broken reference explains itself under the field in full, not cut off
+// at the column edge.
+.EnvCredentialRow > .EnvCredentialChoice .v-messages__message {
+  white-space: normal;
+  line-height: 1.3;
+  padding-bottom: 4px;
 }
 
 @media (max-width: 599px) {
@@ -1571,7 +1580,8 @@ export default {
         mount: current ? current.mount : '',
         environment: current ? (current.environment || '') : '',
         path: current ? current.path : '',
-        version: current ? current.version : 0,
+        // Vault/OpenBao pin a version, Infisical reads the current one.
+        version: current ? current.version : Number((source && source.provider) !== 'infisical'),
         field: current ? current.field : '',
       };
       this.secretPickerDialog = true;
