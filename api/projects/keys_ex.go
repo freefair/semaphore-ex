@@ -204,3 +204,22 @@ func clearRepositoryCachesForKey(r *http.Request, key db.AccessKey) error {
 	}
 	return nil
 }
+
+// requireGlobalStorageKeyPermission lets a key read a global storage's secret
+// only for a person who may also reference granted credentials: both prepare
+// the use of a secret the administrator granted to the project. It answers
+// the request and returns false when the permission is missing.
+func requireGlobalStorageKeyPermission(w http.ResponseWriter, r *http.Request, key db.AccessKey) bool {
+	if key.SourceStorageType == nil || *key.SourceStorageType != db.AccessKeySourceStorageGlobal {
+		return true
+	}
+	user := helpers.UserFromContext(r)
+	permissions, _ := helpers.GetFromContext(r, "permissions").(db.ProjectUserPermission)
+	if user != nil && (user.Admin || permissions.Can(db.CanListGrantedCredentials|db.CanConsumeGrantedCredentials)) {
+		return true
+	}
+	helpers.WriteJSON(w, http.StatusForbidden, map[string]string{
+		"error": "Reading a key from a global storage requires the permissions to list and consume granted credentials",
+	})
+	return false
+}

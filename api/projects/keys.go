@@ -129,6 +129,9 @@ func (c *KeyController) AddKey(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if !requireGlobalStorageKeyPermission(w, r, key) {
+		return
+	}
 
 	//if err := key.Validate(true); err != nil {
 	//	helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
@@ -216,6 +219,10 @@ func (c *KeyController) UpdateKey(w http.ResponseWriter, r *http.Request) {
 		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "Invalid key type",
 		})
+		return
+	}
+
+	if key.OverrideSecret && !requireGlobalStorageKeyPermission(w, r, key) {
 		return
 	}
 
