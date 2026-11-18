@@ -89,6 +89,9 @@ func sanitizeClientTask(task db.Task) db.Task {
 	task.WorkflowVersion = nil
 	task.Artifacts = nil
 	task.RunnerID = nil
+	// Only a schedule or an integration starts a task in its name.
+	task.IntegrationID = nil
+	task.ScheduleID = nil
 	return task
 }
 

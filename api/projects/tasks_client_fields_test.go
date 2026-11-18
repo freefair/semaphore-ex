@@ -11,7 +11,7 @@ import (
 // a runner: those fields are set by the engine, the task's own run and the
 // pool. Everything else of the request survives.
 func TestSanitizeClientTask(t *testing.T) {
-	runID, nodeID, runnerID := 7, 3, 2
+	runID, nodeID, runnerID, integrationID, scheduleID := 7, 3, 2, 9, 11
 	outputs := `{"values":{"image_tag":"evil"}}`
 	branch := "main"
 
@@ -24,12 +24,16 @@ func TestSanitizeClientTask(t *testing.T) {
 		WorkflowNodeID: &nodeID,
 		Artifacts:      &outputs,
 		RunnerID:       &runnerID,
+		IntegrationID:  &integrationID,
+		ScheduleID:     &scheduleID,
 	})
 
 	assert.Nil(t, got.WorkflowRunID)
 	assert.Nil(t, got.WorkflowNodeID)
 	assert.Nil(t, got.Artifacts)
 	assert.Nil(t, got.RunnerID)
+	assert.Nil(t, got.IntegrationID, "a person cannot start a task in an integration's name")
+	assert.Nil(t, got.ScheduleID)
 	assert.Equal(t, 5, got.TemplateID)
 	assert.Equal(t, `{"image_tag":"1.0"}`, got.Environment)
 	assert.Equal(t, &branch, got.GitBranch)

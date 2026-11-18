@@ -445,7 +445,19 @@ export default {
     },
 
     assignItem(val) {
-      const v = val || {};
+      // A rerun starts from the earlier task's inputs only. What the server set
+      // over that task's life (its end, runner assignment, status, origin)
+      // would make the new task look finished, and no runner would claim it.
+      const {
+        id, status, created, start, end, user_id: userId, integration_id: integrationId,
+        schedule_id: scheduleId, assignment_generation: assignmentGeneration,
+        runner_assigned_at: runnerAssignedAt, recovery_reason: recoveryReason,
+        placement_decision: placementDecision, requested_executor_image: requestedImage,
+        resolved_executor_image: resolvedImage, artifacts, version, commit_message: commitMessage,
+        workflow_run_id: workflowRunId, workflow_node_id: workflowNodeId,
+        workflow_template_id: workflowTemplateId, workflow_version: workflowVersion,
+        ...v
+      } = val || {};
 
       // Vue 2 must observe editable fields before the review signature is cached.
       this.item = {

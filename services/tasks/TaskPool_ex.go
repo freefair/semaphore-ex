@@ -563,6 +563,7 @@ func (p *TaskPool) addTask(
 	}
 	taskObj.Created = tz.Now()
 	taskObj.Status = task_logger.TaskWaitingStatus
+	resetTaskLifecycle(&taskObj)
 	taskObj.UserID = userID
 	taskObj.ProjectID = projectID
 	extraSecretVars := taskObj.Secret
@@ -808,4 +809,19 @@ func (p *TaskPool) requirePolicyGuardrailTaskAdmission(taskObj db.Task) error {
 		return errors.New("policy guardrail evaluation is required before task persistence")
 	}
 	return nil
+}
+
+// resetTaskLifecycle clears what the server owns over a task's life. A new
+// task built from an earlier one (a rerun) would otherwise carry that task's
+// end time and runner assignment, and runner placement, which takes only
+// tasks without an end, would never pick it up.
+func resetTaskLifecycle(task *db.Task) {
+	task.ID = 0
+	task.Start = nil
+	task.End = nil
+	task.RunnerID = nil
+	task.AssignmentGeneration = 0
+	task.RunnerAssignedAt = nil
+	task.RecoveryReason = ""
+	task.PlacementDecision = nil
 }
