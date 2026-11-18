@@ -122,6 +122,7 @@ func additionalGlobalPermissionCoverage() []string {
 		"GET /api/notification-governance/destinations",
 		"POST /api/global-credentials/1/enabled",
 		"GET /api/global-credentials/1/usage",
+		"GET /api/global-credentials/1/dependents",
 		"POST /api/global-credentials/1/grants/1/restore",
 		"DELETE /api/global-credentials/1/grants/1",
 		"PUT /api/global-credentials/1/grants/1",

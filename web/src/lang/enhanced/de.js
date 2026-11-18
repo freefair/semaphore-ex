@@ -636,4 +636,5 @@ export default {
   gcDeleteNoReferences: 'Keine.',
   gcDeleteReferencesWarning: 'Diese Referenzen bleiben in ihren Variable Groups und werden als defekt markiert. Tasks, die sie nutzen, werden blockiert, bis wieder Zugangsdaten gewählt sind.',
   gcDeleteConfirmLabel: 'Zur Bestätigung {name} eintippen',
+  gcDeleteRestricted: 'Referenzen in Variable Groups bleiben und werden als defekt markiert.',
 };

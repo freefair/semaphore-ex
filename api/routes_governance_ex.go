@@ -168,7 +168,17 @@ func registerEnhancedGovernanceRoutes(
 	// route exists only where the store can list a credential's dependents.
 	if references, ok := store.(db.GlobalCredentialReferenceRepository); ok {
 		globalCredentialDeleteController := NewGlobalCredentialDeleteController(globalCredentialController, references)
-		authenticatedAPI.Path("/global-credentials/{credential_id}/dependents").Handler(globalCredentialMetadata(http.HandlerFunc(globalCredentialDeleteController.Dependents))).Methods("GET", "HEAD")
+		// The list names projects and Variable Groups, which only grant
+		// administrators see otherwise; a metadata-only administrator still
+		// deletes, confirmed against the impact counts.
+		globalCredentialDependents := func(handler http.Handler) http.Handler {
+			return delegatedProjectRolesSnapshot(EnhancedGlobalPermissionAuditMiddleware(auditFacade)(
+				globalPermissionMiddleware(db.CanManageGlobalCredentialsMetadata)(
+					globalPermissionMiddleware(db.CanManageGlobalCredentialsGrant)(handler),
+				),
+			))
+		}
+		authenticatedAPI.Path("/global-credentials/{credential_id}/dependents").Handler(globalCredentialDependents(http.HandlerFunc(globalCredentialDeleteController.Dependents))).Methods("GET", "HEAD")
 		authenticatedAPI.Path("/global-credentials/{credential_id}").Handler(globalCredentialDelete(http.HandlerFunc(globalCredentialDeleteController.Delete))).Methods("DELETE")
 	}
 	authenticatedAPI.Path("/global-credentials/{credential_id}/grants").Handler(globalCredentialGrant(http.HandlerFunc(globalCredentialController.ListGrants))).Methods("GET", "HEAD")

@@ -338,6 +338,18 @@
             <template v-else>
               <p class="mb-3">{{ $t('gcDeleteText', { name: deleteTarget.display_name }) }}</p>
 
+              <v-alert
+                v-if="dependents.restricted"
+                type="warning"
+                variant="tonal"
+                density="compact"
+                class="mb-3"
+                data-testid="globalCredentialDelete-restricted"
+              >
+                {{ impact ? impactLabel(impact) : '' }} {{ $t('gcDeleteRestricted') }}
+              </v-alert>
+
+              <template v-if="!dependents.restricted">
               <div class="text-label-large mb-1">{{ $t('gcDeleteGrants') }}</div>
               <p v-if="dependents.grants.length === 0" class="text-medium-emphasis mb-3">
                 {{ $t('gcDeleteNoGrants') }}
@@ -368,6 +380,7 @@
                     <code>{{ reference.name }}</code>
                   </li>
                 </ul>
+              </template>
               </template>
 
               <v-text-field
@@ -781,6 +794,13 @@ export default {
       this.deleteConfirmation = '';
       this.dependents = null;
       this.deleteDialog = true;
+      if (!this.canGrant) {
+        // Without the grant permission project names stay hidden; the counts
+        // of the impact preview describe the deletion instead.
+        await this.loadImpact(item);
+        this.dependents = { restricted: true, grants: [], references: [] };
+        return;
+      }
       try {
         this.dependents = (await axios.get(`/api/global-credentials/${item.id}/dependents`)).data;
       } catch (error) {

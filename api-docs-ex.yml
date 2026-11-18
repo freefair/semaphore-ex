@@ -5015,15 +5015,15 @@ paths:
       tags:
       - global-credential
       summary: List what deleting a credential affects
-      description: Requires global.credentials.metadata.manage. Lists the projects whose grants a deletion removes
-        and the Variable Group references it leaves broken.
+      description: Requires global.credentials.metadata.manage and global.credentials.grant. Lists the projects
+        whose grants a deletion removes and the Variable Group references it leaves broken.
       responses:
         200:
           description: Grants and references
           schema:
             $ref: ./api-docs.yml#/definitions/GlobalCredentialDependents
         403:
-          description: Missing metadata-management permission
+          description: Missing metadata-management or grant permission
         404:
           description: Credential not found
   /global-credentials/{credential_id}/grants:

@@ -260,7 +260,7 @@ describe('Global credential administration', () => {
       return { data: dependents };
     };
     const context = {
-      deleteDialog: false, deleteTarget: null, deleteConfirmation: 'stale', dependents: null, pageError: null,
+      canGrant: true, deleteDialog: false, deleteTarget: null, deleteConfirmation: 'stale', dependents: null, pageError: null,
     };
 
     await GlobalCredentials.methods.openDelete.call(context, { id: 9, revision: 3, display_name: 'Registry' });
@@ -274,6 +274,29 @@ describe('Global credential administration', () => {
     expect(confirmed('')).to.equal(false);
     expect(confirmed('registry')).to.equal(false);
     expect(confirmed('Registry')).to.equal(true);
+  });
+
+  it('shows counts instead of project names without the grant permission', async () => {
+    const calls = [];
+    axios.get = async (url) => {
+      calls.push(url);
+      return { data: { credential_id: 9, usage_count: 1, project_count: 1, active_grant_count: 2 } };
+    };
+    const context = {
+      canGrant: false,
+      deleteDialog: false,
+      deleteTarget: null,
+      deleteConfirmation: '',
+      dependents: null,
+      impact: null,
+      loadImpact: GlobalCredentials.methods.loadImpact,
+    };
+
+    await GlobalCredentials.methods.openDelete.call(context, { id: 9, revision: 3, display_name: 'Registry' });
+
+    expect(calls).to.deep.equal(['/api/global-credentials/9/impact']);
+    expect(context.dependents).to.deep.equal({ restricted: true, grants: [], references: [] });
+    expect(context.impact.active_grant_count).to.equal(2);
   });
 
   it('deletes with the revision and the typed name', async () => {

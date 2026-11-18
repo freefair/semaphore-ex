@@ -1116,4 +1116,5 @@ export default {
   gcDeleteNoReferences: 'None.',
   gcDeleteReferencesWarning: 'These references stay in their Variable Groups and are marked as broken. Tasks using them are blocked until a credential is chosen again.',
   gcDeleteConfirmLabel: 'Type {name} to confirm',
+  gcDeleteRestricted: 'References in Variable Groups stay and are marked as broken.',
 };
