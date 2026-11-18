@@ -1,22 +1,17 @@
 <template>
-  <v-dialog
+  <EditDialog
     :model-value="modelValue"
-    max-width="920"
-    scrollable
+    test-id="crossProjectTemplateGrantsDialog"
+    :title="$t('crossProjectTemplates')"
+    icon="mdi-share-variant"
+    :cancel-button-text="$t('close')"
+    :max-width="920"
+    expandable
+    name="crossProjectTemplateGrants"
+    no-body-paddings
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <v-card>
-      <v-card-title class="d-flex align-center">
-        <span>{{ $t('crossProjectTemplates') }}</span>
-        <v-spacer />
-        <v-btn icon :aria-label="$t('close')" @click="$emit('update:modelValue', false)">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
-      </v-card-title>
-
-      <v-divider />
-
-      <v-card-text class="pa-0">
+    <template v-slot:form>
         <v-progress-linear v-if="loading" indeterminate color="primary" />
         <v-alert v-if="error" type="error" variant="tonal" tile class="ma-4">{{ error }}</v-alert>
 
@@ -30,8 +25,8 @@
             </div>
             <v-spacer />
             <v-btn
-              color="primary"
-              variant="outlined"
+              color="blue-darken-1"
+              variant="text"
               size="small"
               :loading="saving"
               @click="publishVersion"
@@ -123,8 +118,8 @@
             />
             <div class="text-right mt-3">
               <v-btn
-                color="primary"
-                variant="flat"
+                color="blue-darken-1"
+                variant="text"
                 :disabled="!createGrantValid || saving"
                 :loading="saving"
                 @click="createGrant"
@@ -173,11 +168,12 @@
                 v-if="canAcceptGrant(grant)"
                 size="small"
                 variant="text"
-                color="primary"
+                color="blue-darken-1"
                 :disabled="saving"
                 @click="acceptGrant(grant)"
               >{{ $t('accept') }}</v-btn>
               <v-btn
+                color="blue-darken-1"
                 v-if="canEditGrant(grant)"
                 size="small"
                 variant="text"
@@ -188,7 +184,7 @@
                 v-if="canDeleteGrant(grant)"
                 size="small"
                 variant="text"
-                color="error"
+                color="blue-darken-1"
                 :disabled="saving"
                 @click="toggleDelete(grant)"
               >{{ deletingGrantId === grant.id ? $t('cancel') : $t('delete') }}</v-btn>
@@ -245,13 +241,14 @@
               />
               <div class="text-right">
                 <v-btn
+                  color="blue-darken-1"
                   variant="text"
                   size="small"
                   @click="editingGrantId = null"
                 >{{ $t('cancel') }}</v-btn>
                 <v-btn
-                  color="primary"
-                  variant="flat"
+                  color="blue-darken-1"
+                  variant="text"
                   size="small"
                   :disabled="!editGrantValid || saving"
                   @click="updateGrant(grant)"
@@ -264,8 +261,8 @@
                 {{ $t('deleteGrantConfirmation') }}
               </span>
               <v-btn
-                color="error"
-                variant="flat"
+                color="blue-darken-1"
+                variant="text"
                 size="small"
                 :loading="saving"
                 @click="deleteGrant(grant)"
@@ -284,8 +281,8 @@
                 class="mr-2"
               />
               <v-btn
-                color="warning"
-                variant="outlined"
+                color="blue-darken-1"
+                variant="text"
                 size="small"
                 :disabled="saving || !(revokeReasons[grant.id] || '').trim()"
                 @click="revokeGrant(grant)"
@@ -293,20 +290,21 @@
             </div>
           </v-card>
         </section>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+      </template>
+  </EditDialog>
 </template>
 
 <script>
 import axios from 'axios';
 import EventBus from '@/event-bus';
 import { getErrorMessage } from '@/lib/error';
+import EditDialog from '@/components/EditDialog.vue';
 
 const REFERENCE_OPERATION = 1;
 const RUN_OPERATION = 2;
 
 export default {
+  components: { EditDialog },
   emits: ['changed', 'update:modelValue'],
   props: {
     modelValue: Boolean,

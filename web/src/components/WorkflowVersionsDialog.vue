@@ -1,21 +1,17 @@
 <template>
-  <v-dialog
+  <EditDialog
     :model-value="modelValue"
-    max-width="960"
-    scrollable
+    test-id="workflow-versions-dialog"
+    :title="$t('workflowVersionHistory')"
+    icon="mdi-history"
+    :cancel-button-text="$t('close')"
+    :max-width="960"
+    expandable
+    name="workflowVersions"
+    no-body-paddings
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <v-card data-testid="workflow-versions-dialog">
-      <v-card-title>
-        {{ $t('workflowVersionHistory') }}
-        <v-spacer />
-        <v-btn icon :aria-label="$t('close')" @click="$emit('update:modelValue', false)">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
-      </v-card-title>
-      <v-divider />
-
-      <v-card-text class="pa-0">
+    <template v-slot:form>
         <div v-if="loading" class="pa-8 text-center">
           <v-progress-circular indeterminate color="primary" />
         </div>
@@ -23,7 +19,7 @@
           <div class="d-flex align-center">
             <span>{{ error }}</span>
             <v-spacer />
-            <v-btn variant="text" color="error" @click="loadVersions">
+            <v-btn variant="text" color="blue-darken-1" @click="loadVersions">
               {{ $t('workflowVersionRetry') }}
             </v-btn>
           </div>
@@ -60,13 +56,18 @@
                 <td>{{ version.message || '—' }}</td>
                 <td>{{ formatCreated(version.created) }}</td>
                 <td class="text-right text-no-wrap">
-                  <v-btn size="small" variant="text" @click="selectForCompare(version)">
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    color="blue-darken-1"
+                    @click="selectForCompare(version)"
+                  >
                     {{ $t('workflowVersionCompareAction') }}
                   </v-btn>
                   <v-btn
                     size="small"
                     variant="text"
-                    color="primary"
+                    color="blue-darken-1"
                     :disabled="!canRestore || version.version_number === latestVersionNumber"
                     @click="previewRestore(version)"
                   >{{ $t('workflowVersionRestoreAction') }}</v-btn>
@@ -100,8 +101,8 @@
               />
               <v-btn
                 class="ml-3"
-                color="primary"
-                variant="outlined"
+                color="blue-darken-1"
+                variant="text"
                 :loading="comparing"
                 :disabled="!canCompare"
                 @click="compareVersions"
@@ -164,10 +165,14 @@
                 density="compact"
               />
               <div class="d-flex justify-end">
-                <v-btn variant="text" @click="restorePreview = null">{{ $t('cancel') }}</v-btn>
                 <v-btn
-                  color="warning"
-                  class="ml-2"
+                  variant="text"
+                  color="blue-darken-1"
+                  @click="restorePreview = null"
+                >{{ $t('cancel') }}</v-btn>
+                <v-btn
+                  variant="text"
+                  color="blue-darken-1"
                   :loading="restoring"
                   :disabled="byteLength(restoreMessage) > 512"
                   @click="confirmRestore"
@@ -176,17 +181,18 @@
             </div>
           </template>
         </template>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+    </template>
+  </EditDialog>
 </template>
 
 <script>
 import axios from 'axios';
 import { getErrorMessage } from '@/lib/error';
+import EditDialog from '@/components/EditDialog.vue';
 
 export default {
   emits: ['restored', 'update:modelValue'],
+  components: { EditDialog },
   props: {
     modelValue: Boolean,
     projectId: {

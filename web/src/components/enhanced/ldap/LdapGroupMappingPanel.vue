@@ -224,12 +224,24 @@
       </template>
     </template>
 
-    <v-dialog v-model="editorOpen" max-width="720" data-testid="ldap-group-mapping-dialog">
-      <v-card>
-        <v-card-title>
-          {{ editor.expected_revision ? $t('ldapMappingEditTitle') : $t('ldapMappingAddTitle') }}
-        </v-card-title>
-        <v-card-text>
+    <EditDialog
+      v-model="editorOpen"
+      test-id="ldap-group-mapping-dialog"
+      :title="editor.expected_revision ? $t('ldapMappingEditTitle') : $t('ldapMappingAddTitle')"
+      icon="mdi-account-group"
+      :save-button-text="$t('save')"
+      :save-disabled="!canSave || editorSaving"
+      :max-width="720"
+    >
+      <template v-slot:form="{ onError, needSave, needReset }">
+        <!-- The panel saves and closes the dialog; an error stays in it. -->
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="saveMapping"
+          @save="onError"
+          @error="onError"
+        >
           <v-autocomplete
             v-model="editor.group"
             v-model:search="groupQuery"
@@ -342,42 +354,39 @@
             class="mt-4"
             data-testid="ldap-mapping-error"
           >{{ editorError }}</v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="editorOpen = false">{{ $t('cancel') }}</v-btn>
-          <v-btn
-            color="primary"
-            :loading="editorSaving"
-            :disabled="!canSave"
-            data-testid="ldap-group-mapping-save"
-            @click="saveMapping"
-          >{{ $t('save') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
 
-    <v-dialog
+    <EditDialog
       :model-value="Boolean(confirmDelete)"
-      max-width="520"
-      @update:model-value="confirmDelete = null">
-      <v-card v-if="confirmDelete">
-        <v-card-title>{{ $t('ldapMappingDeleteTitle') }}</v-card-title>
-        <v-card-text>
+      test-id="ldap-mapping-delete-dialog"
+      :title="$t('ldapMappingDeleteTitle')"
+      icon="mdi-delete"
+      icon-color="error"
+      :save-button-text="$t('ldapMappingDelete')"
+      :max-width="520"
+      @update:model-value="(open) => { if (!open) confirmDelete = null; }"
+    >
+      <template v-slot:form="{ onError, needSave }">
+        <DialogForm
+          v-if="confirmDelete"
+          :need-save="needSave"
+          :submit="deleteMapping"
+          @save="onError"
+          @error="onError"
+        >
           {{ $t('ldapMappingDeleteText', { group: groupLabel(confirmDelete) }) }}
-        </v-card-text>
-        <v-alert v-if="deleteError" type="error" variant="outlined" density="compact" class="mx-4">
-          {{ deleteError }}
-        </v-alert>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="confirmDelete = null">{{ $t('cancel') }}</v-btn>
-          <v-btn color="error" data-testid="ldap-mapping-delete-confirm" @click="deleteMapping">
-            {{ $t('ldapMappingDelete') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+          <v-alert
+            v-if="deleteError"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mt-3"
+          >{{ deleteError }}</v-alert>
+        </DialogForm>
+      </template>
+    </EditDialog>
   </section>
 </template>
 
@@ -385,6 +394,8 @@
 import axios from 'axios';
 import { ldapErrorText, LDAP_ERROR_MESSAGES, mappingIdFromName } from '@/lib/enhanced/ldap';
 import EmptyPickerHint from '@/components/enhanced/EmptyPickerHint.vue';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 function emptyEditor() {
   return {
@@ -411,7 +422,7 @@ function normalizePreview(preview) {
 }
 
 export default {
-  components: { EmptyPickerHint },
+  components: { EmptyPickerHint, EditDialog, DialogForm },
   data() {
     return {
       providers: [],

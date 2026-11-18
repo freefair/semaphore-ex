@@ -1,14 +1,20 @@
 <template>
-  <v-dialog v-model="valueModel" max-width="700">
-    <v-card v-if="generatedKeyResult" class="generated-ssh-key-result">
-      <v-card-title>SSH public key</v-card-title>
-      <v-card-text>
-        <v-alert density="compact" variant="tonal" type="info">
-          The private key is stored encrypted by Semaphore and is never displayed.
+  <EditDialog
+    v-model="valueModel"
+    test-id="generatedSSHKeyResultDialog"
+    :title="$t('sshPublicKeyTitle')"
+    icon="mdi-key"
+    :cancel-button-text="$t('close')"
+    :max-width="700"
+  >
+    <template v-slot:form>
+      <div v-if="generatedKeyResult" class="generated-ssh-key-result">
+        <v-alert density="compact" variant="tonal" type="info" class="mb-3">
+          {{ $t('sshPrivateKeyStored') }}
         </v-alert>
-        <div>Algorithm: <code>{{ generatedKeyResult.algorithm }}</code></div>
+        <div>{{ $t('sshKeyAlgorithm') }}: <code>{{ generatedKeyResult.algorithm }}</code></div>
         <div class="generated-ssh-key-fingerprint">
-          Fingerprint: <code>{{ generatedKeyResult.fingerprint }}</code>
+          {{ $t('sshKeyFingerprint') }}: <code>{{ generatedKeyResult.fingerprint }}</code>
         </div>
         <div style="position: relative">
           <pre
@@ -20,25 +26,18 @@
             :text="generatedKeyResult.public_key"
           />
         </div>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn
-          variant="text"
-          color="primary"
-          @click="$emit('update:modelValue', false)"
-        >Close</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+      </div>
+    </template>
+  </EditDialog>
 </template>
 
 <script>
 import CopyClipboardButton from '@/components/CopyClipboardButton.vue';
+import EditDialog from '@/components/EditDialog.vue';
 
 export default {
   emits: ['update:modelValue'],
-  components: { CopyClipboardButton },
+  components: { CopyClipboardButton, EditDialog },
   props: {
     modelValue: Boolean,
     generatedKeyResult: Object,

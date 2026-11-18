@@ -162,17 +162,18 @@
       </template>
     </v-data-table>
 
-    <v-dialog
+    <EditDialog
       :model-value="effective != null"
+      test-id="team-effectivePermissionsDialog"
+      :title="effective
+        ? `${$t('permEffectiveTitle')}: ${effective.member.name || effective.member.username}` : ''"
+      icon="mdi-shield-account"
+      :cancel-button-text="$t('close')"
+      :max-width="720"
       @update:model-value="(open) => { if (!open) effective = null; }"
-      max-width="720"
-      scrollable
     >
-      <v-card v-if="effective" data-testid="team-effectivePermissionsDialog">
-        <v-card-title>
-          {{ $t('permEffectiveTitle') }}: {{ effective.member.name || effective.member.username }}
-        </v-card-title>
-        <v-card-text>
+      <template v-slot:form>
+        <template v-if="effective">
           <v-progress-linear v-if="effective.loading" indeterminate />
           <v-alert
             v-else-if="effective.error"
@@ -200,13 +201,9 @@
               </tbody>
             </v-table>
           </template>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="effective = null">{{ $t('close') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </template>
+      </template>
+    </EditDialog>
   </div>
 </template>
 <style lang="scss">
@@ -309,13 +306,16 @@ import TeamMenu from '@/components/TeamMenu.vue';
 import PermissionSummary from '@/components/enhanced/PermissionSummary.vue';
 import EventBus from '@/event-bus';
 import { getErrorMessage } from '@/lib/error';
+import EditDialog from '@/components/EditDialog.vue';
 
 function isDirectoryManaged(member) {
   return Array.isArray(member?.mapped_roles) && member.mapped_roles.length > 0;
 }
 
 export default {
-  components: { TeamMenu, EditTeamMemberDialog, PermissionSummary },
+  components: {
+    TeamMenu, EditTeamMemberDialog, PermissionSummary, EditDialog,
+  },
   mixins: [ItemListPageBase],
 
   props: {

@@ -1,24 +1,20 @@
 <template>
-  <v-dialog
+  <EditDialog
     v-model="open"
-    :fullscreen="$vuetify.display.xs"
-    max-width="960"
-    scrollable
+    test-id="workflow-triggers"
+    :title="$t('workflowTriggers')"
+    icon="mdi-lightning-bolt"
+    :cancel-button-text="$t('close')"
+    :max-width="960"
+    expandable
+    name="workflowTriggers"
   >
-    <v-card data-testid="workflow-triggers">
-      <v-card-title class="d-flex align-center">
-        <span>{{ $t('workflowTriggers') }}</span>
-        <v-spacer />
-        <v-btn icon :title="$t('close')" @click="open = false">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
-      </v-card-title>
-
+    <template v-slot:form>
       <v-alert
         v-if="credential"
         type="warning"
         variant="tonal"
-        class="mx-4 mb-2"
+        class="mb-4"
         data-testid="workflow-trigger-credential"
       >
         <div class="font-weight-medium">{{ revealedSecretMessage }}</div>
@@ -38,6 +34,7 @@
         />
         <v-btn
           variant="text"
+          color="blue-darken-1"
           size="small"
           class="mt-2"
           :disabled="isSigningSecret && !credentialAcknowledged"
@@ -48,7 +45,7 @@
         </v-btn>
       </v-alert>
 
-      <v-card-text>
+      <div>
         <v-alert
           v-if="!capabilityAllowsWrite"
           type="info"
@@ -62,8 +59,8 @@
           <span class="text-body-medium">{{ $t('workflowTriggersHint') }}</span>
           <v-spacer />
           <v-btn
-            color="primary"
-            variant="flat"
+            color="blue-darken-1"
+            variant="text"
             :disabled="!capabilityAllowsWrite"
             data-testid="workflow-trigger-add"
             @click="beginCreate"
@@ -296,15 +293,25 @@
           </tbody>
         </v-table>
         <v-alert v-else variant="tonal" type="info">{{ $t('workflowTriggerNone') }}</v-alert>
-      </v-card-text>
-    </v-card>
+      </div>
 
-    <v-dialog v-model="formDialog" max-width="720" scrollable>
-      <v-card data-testid="workflow-trigger-form">
-        <v-card-title>
-          {{ editingId ? $t('workflowTriggerEdit') : $t('workflowTriggerAdd') }}
-        </v-card-title>
-        <v-card-text>
+    <EditDialog
+      v-model="formDialog"
+      test-id="workflow-trigger-form"
+      :title="editingId ? $t('workflowTriggerEdit') : $t('workflowTriggerAdd')"
+      :save-button-text="$t('save')"
+      :save-disabled="mutating || !form.name || !form.type
+        || (form.type === 'schedule' && !form.cron_format)"
+      :max-width="720"
+    >
+      <template v-slot:form="{ onSave, onError, needSave, needReset }">
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="save"
+          @save="onSave"
+          @error="onError"
+        >
           <v-text-field v-model="form.name" :label="$t('name')" maxlength="128" />
           <v-select
             v-model="form.type"
@@ -382,26 +389,26 @@
               />
             </div>
           </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="formDialog = false">{{ $t('cancel') }}</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="mutating"
-            :disabled="!form.name || !form.type || (form.type === 'schedule' && !form.cron_format)"
-            data-testid="workflow-trigger-save"
-            @click="save"
-          >{{ $t('save') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
 
-    <v-dialog v-model="testDialog" max-width="560">
-      <v-card data-testid="workflow-trigger-test-form">
-        <v-card-title>{{ $t('workflowTriggerTest') }}</v-card-title>
-        <v-card-text>
+    <EditDialog
+      v-model="testDialog"
+      test-id="workflow-trigger-test-form"
+      :title="$t('workflowTriggerTest')"
+      :save-button-text="$t('workflowTriggerTest')"
+      :save-disabled="mutating"
+      :max-width="560"
+    >
+      <template v-slot:form="{ onSave, onError, needSave, needReset }">
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="testFire"
+          @save="onSave"
+          @error="onError"
+        >
           <div v-if="testRequestMappings.length === 0" class="text-body-medium">
             {{ $t('workflowTriggerTestNoInputs') }}
           </div>
@@ -445,21 +452,19 @@
               :label="mapping.key"
             />
           </template>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="testDialog = false">{{ $t('cancel') }}</v-btn>
-          <v-btn color="primary" :loading="mutating" @click="testFire">
-            {{ $t('workflowTriggerTest') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
 
-    <v-dialog v-model="historyDialog" max-width="720" scrollable>
-      <v-card data-testid="workflow-trigger-history">
-        <v-card-title>{{ $t('workflowTriggerHistory') }}</v-card-title>
-        <v-card-text>
+    <EditDialog
+      v-model="historyDialog"
+      test-id="workflow-trigger-history"
+      :title="$t('workflowTriggerHistory')"
+      icon="mdi-history"
+      :cancel-button-text="$t('close')"
+      :max-width="720"
+    >
+      <template v-slot:form>
           <v-progress-linear v-if="historyLoading" indeterminate />
           <v-list v-else-if="history.length" two-line>
             <v-list-item v-for="entry in history" :key="entry.id">
@@ -489,13 +494,8 @@
             variant="tonal"
             type="info"
           >{{ $t('workflowTriggerHistoryEmpty') }}</v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="historyDialog = false">{{ $t('close') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+      </template>
+    </EditDialog>
 
     <YesNoDialog
       v-model="deleteDialog"
@@ -503,7 +503,8 @@
       :text="$t('workflowTriggerDeleteConfirm')"
       @yes="remove"
     />
-  </v-dialog>
+    </template>
+  </EditDialog>
 </template>
 
 <script>
@@ -512,6 +513,8 @@ import EventBus from '@/event-bus';
 import { findCapabilityDecision } from '@/lib/capabilities';
 import { getErrorMessage } from '@/lib/error';
 import { credentialOptionItems } from '@/lib/workflow-credential-references';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 import YesNoDialog from '@/components/YesNoDialog.vue';
 
 function emptyForm() {
@@ -529,7 +532,7 @@ function emptyForm() {
 
 export default {
   emits: ['update:modelValue'],
-  components: { YesNoDialog },
+  components: { YesNoDialog, EditDialog, DialogForm },
 
   props: {
     modelValue: Boolean,
@@ -739,6 +742,7 @@ export default {
       return value;
     },
 
+    // Runs as the form dialog's action; an error stays in the dialog.
     async save() {
       this.mutating = true;
       try {
@@ -748,13 +752,11 @@ export default {
         } else {
           await axios.put(`${this.baseURL}/${this.editingId}`, this.payload());
         }
-        this.formDialog = false;
-        await this.load();
-      } catch (err) {
-        this.notifyError(err);
       } finally {
         this.mutating = false;
       }
+      this.formDialog = false;
+      await this.load();
     },
 
     async setEnabled(trigger, enabled) {
@@ -822,17 +824,21 @@ export default {
       this.testDialog = true;
     },
 
+    // Runs as the test dialog's action; an error stays in the dialog.
     async testFire() {
-      await this.mutate(async () => {
-        const result = (await axios.post(
+      this.mutating = true;
+      let result;
+      try {
+        result = (await axios.post(
           `${this.baseURL}/${this.testingTrigger.id}/test`,
           { inputs: this.testValues },
         )).data;
-        this.testDialog = false;
-        EventBus.$emit('i-snackbar', {
-          color: 'success',
-          text: this.$t('workflowTriggerTestStarted', { id: result.run.id }),
-        });
+      } finally {
+        this.mutating = false;
+      }
+      EventBus.$emit('i-snackbar', {
+        color: 'success',
+        text: this.$t('workflowTriggerTestStarted', { id: result.run.id }),
       });
     },
 

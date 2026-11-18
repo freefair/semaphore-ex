@@ -39,19 +39,28 @@
       @yes="deleteItem(itemId)"
     />
 
-    <v-dialog
+    <EditDialog
       :model-value="Boolean(lifecycleTarget)"
-      max-width="560"
-      data-testid="users-lifecycleDialog"
-      @update:model-value="closeLifecycleDialog"
+      test-id="users-lifecycleDialog"
+      :title="!lifecycleTarget ? '' : (lifecycleTarget.disabled
+        ? $t('userReactivateTitle', { name: lifecycleTarget.name })
+        : $t('userDeactivateTitle', { name: lifecycleTarget.name }))"
+      :icon="lifecycleTarget && lifecycleTarget.disabled ? 'mdi-account-check' : 'mdi-account-off'"
+      :save-button-text="lifecycleTarget && lifecycleTarget.disabled
+        ? $t('userReactivate') : $t('userDeactivate')"
+      :save-disabled="lifecycleSaving"
+      :max-width="560"
+      @update:model-value="(open) => { if (!open) closeLifecycleDialog(false); }"
     >
-      <v-card v-if="lifecycleTarget">
-        <v-card-title>
-          {{ lifecycleTarget.disabled
-            ? $t('userReactivateTitle', { name: lifecycleTarget.name })
-            : $t('userDeactivateTitle', { name: lifecycleTarget.name }) }}
-        </v-card-title>
-        <v-card-text>
+      <template v-slot:form="{ onError, needSave }">
+        <!-- The page changes the account and closes the dialog itself. -->
+        <DialogForm
+          v-if="lifecycleTarget"
+          :need-save="needSave"
+          :submit="changeLifecycle"
+          @save="onError"
+          @error="onError"
+        >
           {{ lifecycleTarget.disabled ? $t('userReactivateText') : $t('userDeactivateText') }}
           <v-alert
             v-if="lifecycleError"
@@ -62,21 +71,9 @@
             class="mt-3"
             data-testid="users-lifecycleError"
           >{{ lifecycleError }}</v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="closeLifecycleDialog(false)">{{ $t('cancel') }}</v-btn>
-          <v-btn
-            :color="lifecycleTarget.disabled ? 'primary' : 'error'"
-            :loading="lifecycleSaving"
-            data-testid="users-lifecycleConfirm"
-            @click="changeLifecycle"
-          >
-            {{ lifecycleTarget.disabled ? $t('userReactivate') : $t('userDeactivate') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
 
     <v-toolbar flat>
       <v-btn
@@ -232,6 +229,7 @@ import YesNoDialog from '@/components/YesNoDialog.vue';
 import ItemListPageBase from '@/components/ItemListPageBase';
 import EditDialog from '@/components/EditDialog.vue';
 import UserForm from '@/components/UserForm.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 export default {
   inject: { insideAdmin: { default: false } },
@@ -248,6 +246,7 @@ export default {
     YesNoDialog,
     UserForm,
     EditDialog,
+    DialogForm,
   },
 
   data() {

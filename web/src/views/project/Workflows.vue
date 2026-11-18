@@ -27,9 +27,15 @@
       :loading="starting"
       @start="startSelectedWorkflow"
     />
-    <v-dialog v-model="approvalInboxDialog" max-width="720">
-      <v-card data-testid="workflow-approval-inbox">
-        <v-card-title>{{ $t('workflowApprovalInbox') }}</v-card-title>
+    <EditDialog
+      v-model="approvalInboxDialog"
+      test-id="workflow-approval-inbox"
+      :title="$t('workflowApprovalInbox')"
+      icon="mdi-inbox"
+      :cancel-button-text="$t('close')"
+      :max-width="720"
+    >
+      <template v-slot:form>
         <v-progress-linear v-if="approvalInboxLoading" indeterminate color="primary" />
         <v-list v-else-if="approvalInbox.length > 0" two-line>
           <v-list-item
@@ -55,9 +61,9 @@
             </template>
           </v-list-item>
         </v-list>
-        <v-card-text v-else>{{ $t('workflowApprovalInboxEmpty') }}</v-card-text>
-      </v-card>
-    </v-dialog>
+        <div v-else>{{ $t('workflowApprovalInboxEmpty') }}</div>
+      </template>
+    </EditDialog>
 
     <v-toolbar flat>
       <v-app-bar-nav-icon
@@ -297,6 +303,7 @@ import EventBus from '@/event-bus';
 import { getErrorMessage } from '@/lib/error';
 
 import WorkflowRunDialog from '@/components/WorkflowRunDialog.vue';
+import EditDialog from '@/components/EditDialog.vue';
 
 const PREFLIGHT_FINGERPRINT_HEADER = 'X-Semaphore-Preflight-Fingerprint';
 const PREFLIGHT_REVIEW_HEADER = ['X-Semaphore-Preflight', 'Token'].join('-');
@@ -305,6 +312,7 @@ export default {
   components: {
     TableSettingsSheet,
     WorkflowRunDialog,
+    EditDialog,
   },
   mixins: [ItemListPageBase],
 

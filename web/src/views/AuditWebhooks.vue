@@ -302,10 +302,15 @@
         </v-card-actions>
       </v-card>
 
-      <v-dialog v-model="attemptDialog" max-width="900" scrollable>
-        <v-card data-testid="audit-webhook-attempt-history">
-          <v-card-title>{{ $t('webhookDeliveryAttempts') }}</v-card-title>
-          <v-card-text>
+      <EditDialog
+        v-model="attemptDialog"
+        test-id="audit-webhook-attempt-history"
+        :title="$t('webhookDeliveryAttempts')"
+        icon="mdi-history"
+        :cancel-button-text="$t('close')"
+        :max-width="900"
+      >
+        <template v-slot:form>
             <div v-if="attemptDelivery" class="text-body-small mb-3">
               {{ $t('auditWebhookEventId') }}: <code>{{ attemptDelivery.event_id }}</code>
             </div>
@@ -331,13 +336,8 @@
                 {{ formatTimestamp(item.signed_at) }}
               </template>
             </v-data-table>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn variant="text" @click="attemptDialog = false">{{ $t('close') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
+        </template>
+      </EditDialog>
       </template>
 
       <NotificationGovernance v-if="showAuditGovernance" />
@@ -362,6 +362,7 @@ import PolicyGuardrailsPanel from '@/components/PolicyGuardrailsPanel.vue';
 import { findCapabilityDecision } from '@/lib/capabilities';
 import { GLOBAL_PERMISSIONS } from '@/lib/constants';
 import { hasGlobalPermission } from '@/lib/role-permissions';
+import EditDialog from '@/components/EditDialog.vue';
 
 const PAGE_SIZE = 25;
 
@@ -370,9 +371,7 @@ export default {
 
   name: 'AuditWebhooks',
 
-  components: {
-    NotificationGovernance, PolicyGuardrailsPanel,
-  },
+  components: { NotificationGovernance, PolicyGuardrailsPanel, EditDialog },
 
   props: {
     systemInfo: { type: Object, default: () => ({}) },

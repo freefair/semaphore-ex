@@ -122,19 +122,25 @@
       <v-icon start>mdi-plus</v-icon>
       Add path
     </v-btn>
-    <v-dialog
+    <EditDialog
       :model-value="browseIndex != null"
-      max-width="680"
-      @update:model-value="browseIndex = null"
+      test-id="secretStorageSync-browse"
+      :title="$t('syncBrowseTitle')"
+      icon="mdi-folder-search-outline"
+      :save-button-text="$t('syncBrowseUse')"
+      :save-disabled="!browseValue.mount"
+      :max-width="680"
+      @update:model-value="(open) => { if (!open) browseIndex = null; }"
     >
-      <v-card
-        v-if="browseIndex != null"
-        role="dialog"
-        aria-labelledby="sync-browse-title"
-        data-testid="secretStorageSync-browse"
-      >
-        <v-card-title id="sync-browse-title">{{ $t('syncBrowseTitle') }}</v-card-title>
-        <v-card-text>
+      <template v-slot:form="{ onSave, onError, needSave, needReset }">
+        <DialogForm
+          v-if="browseIndex != null"
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="useBrowsedFolder"
+          @save="onSave"
+          @error="onError"
+        >
           <SecretLocationPicker
             v-model="browseValue"
             store-type="vault"
@@ -143,27 +149,16 @@
             @manual="enterByHand"
           />
           <div class="text-body-medium text-medium-emphasis">{{ $t('syncBrowseHint') }}</div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="browseIndex = null">{{ $t('cancel') }}</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :disabled="!browseValue.mount"
-            data-testid="secretStorageSync-useFolder"
-            @click="useBrowsedFolder"
-          >
-            {{ $t('syncBrowseUse') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
   </div>
 </template>
 
 <script>
 import SecretLocationPicker from '@/components/enhanced/SecretLocationPicker.vue';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 export default {
   props: {
@@ -192,7 +187,7 @@ export default {
 
   emits: ['update:modelValue'],
 
-  components: { SecretLocationPicker },
+  components: { SecretLocationPicker, EditDialog, DialogForm },
 
   data() {
     return {

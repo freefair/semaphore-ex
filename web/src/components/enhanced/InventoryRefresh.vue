@@ -3,11 +3,24 @@
     <v-btn color="primary" :loading="loading" @click="chooseContext">
       <v-icon start>mdi-refresh</v-icon>{{ $t('hostsRefresh') }}
     </v-btn>
-    <v-dialog v-model="selecting" max-width="560">
-      <v-card>
-        <v-card-title>{{ $t('hostsRefresh') }}</v-card-title>
-        <v-card-text>
-          <p>{{ $t('hostsRefreshContext') }}</p>
+    <EditDialog
+      v-model="selecting"
+      test-id="inventoryRefreshDialog"
+      :title="$t('hostsRefresh')"
+      icon="mdi-refresh"
+      :save-button-text="$t('hostsContinue')"
+      :save-disabled="!templateId"
+      :max-width="560"
+    >
+      <template v-slot:form="{ onSave, onError, needSave, needReset }">
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="confirmTemplate"
+          @save="onSave"
+          @error="onError"
+        >
+          <p class="mb-3">{{ $t('hostsRefreshContext') }}</p>
           <v-alert v-if="error" type="error" variant="tonal">{{ error }}</v-alert>
           <v-alert v-else-if="!templates.length" type="info" variant="tonal">{{
             $t('hostsNoContext')
@@ -22,16 +35,9 @@
             variant="outlined"
             density="compact"
           />
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="selecting = false">{{ $t('cancel') }}</v-btn>
-          <v-btn color="primary" variant="text" :disabled="!templateId" @click="openTask">
-            {{ $t('hostsContinue') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
     <NewTaskDialog
       v-if="template"
       v-model="starting"
@@ -51,11 +57,13 @@ import axios from 'axios';
 import NewTaskDialog from '@/components/NewTaskDialog.vue';
 import { getErrorMessage } from '@/lib/error';
 import { USER_PERMISSIONS } from '@/lib/constants';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 export default {
   mixins: [ProjectAccess],
   emits: ['started'],
-  components: { NewTaskDialog },
+  components: { NewTaskDialog, EditDialog, DialogForm },
   props: {
     projectId: Number,
     inventoryId: Number,
@@ -104,6 +112,16 @@ export default {
         this.selecting = true;
       }
     },
+    // Runs as the dialog's action: a failure keeps the dialog open with its
+    // message instead of closing it.
+    async confirmTemplate() {
+      this.error = null;
+      await this.openTask();
+      if (this.error) {
+        throw new Error(this.error);
+      }
+    },
+
     async openTask() {
       try {
         this.template = (

@@ -1,24 +1,25 @@
 <template>
-  <v-dialog v-model="dialog" max-width="900" scrollable>
-    <v-card>
-      <v-card-title class="d-flex align-center">
-        Synchronization history
-        <v-spacer />
-        <v-btn icon aria-label="Close synchronization history" @click="dialog = false">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
-      </v-card-title>
-      <v-card-subtitle v-if="storage">
-        {{ storage.name }} · Secret values are never included
-      </v-card-subtitle>
-      <v-card-text>
+  <EditDialog
+    v-model="dialog"
+    test-id="secretStorageSyncHistoryDialog"
+    :title="storage ? $t('syncHistoryTitleNamed', { name: storage.name }) : $t('syncHistoryTitle')"
+    icon="mdi-history"
+    :cancel-button-text="$t('close')"
+    :max-width="900"
+  >
+    <template v-slot:form>
+        <p class="text-medium-emphasis mb-3">{{ $t('syncHistoryValueFree') }}</p>
         <v-progress-linear v-if="loading" indeterminate color="primary" />
         <v-alert v-else-if="error" type="error" variant="tonal">
           {{ error }}
-          <v-btn variant="text" color="primary" @click="open(storage)">Retry</v-btn>
+          <v-btn
+            variant="text"
+            color="blue-darken-1"
+            @click="open(storage)"
+          >{{ $t('retry') }}</v-btn>
         </v-alert>
         <v-alert v-else-if="history.length === 0" type="info" variant="tonal">
-          No synchronization has been attempted yet.
+          {{ $t('syncHistoryEmpty') }}
         </v-alert>
         <v-expansion-panels v-else variant="accordion">
           <v-expansion-panel v-for="operation in history" :key="operation.id">
@@ -46,10 +47,10 @@
               <v-table density="compact">
                 <thead>
                   <tr>
-                    <th>Status</th>
-                    <th>Semaphore key</th>
-                    <th>Remote reference</th>
-                    <th>Version</th>
+                    <th>{{ $t('status') }}</th>
+                    <th>{{ $t('syncHistoryKey') }}</th>
+                    <th>{{ $t('syncHistoryRemote') }}</th>
+                    <th>{{ $t('syncHistoryVersion') }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -71,22 +72,23 @@
                 :disabled="!canResolve || resolving"
                 @click="$emit('resolve', { storageId: storage.id, operationId: operation.id })"
               >
-                Confirm overwrite of observed versions
+                {{ $t('syncHistoryConfirmOverwrite') }}
               </v-btn>
             </v-expansion-panel-text>
           </v-expansion-panel>
         </v-expansion-panels>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+    </template>
+  </EditDialog>
 </template>
 
 <script>
 import axios from 'axios';
 import { getErrorMessage } from '@/lib/error';
+import EditDialog from '@/components/EditDialog.vue';
 
 export default {
   emits: ['resolve'],
+  components: { EditDialog },
   props: {
     projectId: Number,
     keys: { type: Array, default: () => [] },
@@ -128,7 +130,7 @@ export default {
       return (value || 'unknown').replace(/_/g, ' ');
     },
     formatTimestamp(value) {
-      return value ? new Date(value).toLocaleString() : 'Never';
+      return value ? new Date(value).toLocaleString() : this.$t('gcNever');
     },
     statusColor(status) {
       return {

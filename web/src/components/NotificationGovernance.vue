@@ -431,12 +431,25 @@
       </v-expansion-panel>
     </v-expansion-panels>
 
-    <v-dialog v-model="destinationDialog" max-width="640" persistent>
-      <v-card>
-        <v-card-title>
-          {{ destinationDialogTitle }}
-        </v-card-title>
-        <v-card-text>
+    <EditDialog
+      v-model="destinationDialog"
+      test-id="notification-destination-dialog"
+      :title="destinationDialogTitle"
+      icon="mdi-bell-ring-outline"
+      :save-button-text="$t('save')"
+      :save-disabled="destinationSaving"
+      :max-width="640"
+      @close="closeDestination(true)"
+    >
+      <template v-slot:form="{ onError, needSave, needReset }">
+        <!-- Saving closes the dialog itself; an error stays in it. -->
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="submitDestination"
+          @save="onError"
+          @error="onError"
+        >
           <v-form ref="destinationForm" @submit.prevent="saveDestination">
             <v-text-field
               v-model.trim="destinationForm.name"
@@ -588,31 +601,28 @@
               :disabled="destinationSaving"
             />
           </v-form>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="destinationSaving" @click="closeDestination">
-            {{ $t('cancel') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            :loading="destinationSaving"
-            :disabled="destinationSaving"
-            @click="saveDestination"
-            data-testid="notification-destination-save"
-          >
-            {{ $t('save') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
 
-    <v-dialog v-model="ruleDialog" max-width="640" persistent>
-      <v-card>
-        <v-card-title>
-          {{ ruleForm.id ? $t('editNotificationRule') : $t('addNotificationRule') }}
-        </v-card-title>
-        <v-card-text>
+    <EditDialog
+      v-model="ruleDialog"
+      test-id="notification-rule-dialog"
+      :title="ruleForm.id ? $t('editNotificationRule') : $t('addNotificationRule')"
+      icon="mdi-filter-outline"
+      :save-button-text="$t('save')"
+      :save-disabled="ruleSaving"
+      :max-width="640"
+      @close="closeRule(true)"
+    >
+      <template v-slot:form="{ onError, needSave, needReset }">
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="submitRule"
+          @save="onError"
+          @error="onError"
+        >
           <v-form ref="ruleForm" @submit.prevent="saveRule">
             <v-select
               v-model="ruleForm.destination_id"
@@ -658,28 +668,17 @@
               :disabled="ruleSaving"
             />
           </v-form>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="ruleSaving" @click="closeRule">{{ $t('cancel') }}</v-btn>
-          <v-btn
-            color="primary"
-            :loading="ruleSaving"
-            :disabled="ruleSaving"
-            @click="saveRule"
-            data-testid="notification-rule-save"
-          >
-            {{ $t('save') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
   </section>
 </template>
 
 <script>
 import axios from 'axios';
 import EventBus from '@/event-bus';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 const PAGE_SIZE = 25;
 const BASE_URL = '/api/notification-governance';
@@ -797,6 +796,7 @@ const newRuleForm = () => ({
 });
 
 export default {
+  components: { EditDialog, DialogForm },
   name: 'NotificationGovernance',
 
   data() {
@@ -1045,6 +1045,25 @@ export default {
         enabled: !!destination.enabled,
       } : newDestinationForm();
       this.destinationDialog = true;
+    },
+
+    // The dialogs run these as their action: the page's error then appears
+    // in the dialog that caused it instead of behind it.
+    async submitDestination() {
+      await this.saveDestination();
+      this.raiseDialogError();
+    },
+
+    async submitRule() {
+      await this.saveRule();
+      this.raiseDialogError();
+    },
+
+    raiseDialogError() {
+      if (!this.error) return;
+      const message = this.error;
+      this.error = '';
+      throw new Error(message);
     },
 
     closeDestination(force = false) {

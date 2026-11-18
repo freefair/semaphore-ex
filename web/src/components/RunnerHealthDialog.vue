@@ -1,25 +1,24 @@
 <template>
-  <v-dialog v-model="dialog" max-width="900" scrollable>
-    <v-card data-testid="runner-health-dialog">
-      <v-card-title class="headline RunnerHealthDialog__title">
-        <div class="RunnerHealthDialog__titleText">
-          <div>{{ dialogTitle }}</div>
-          <div v-if="runner" class="text--secondary subtitle-1">{{ runner.name }}</div>
-        </div>
-        <v-btn icon :aria-label="$t('close')" @click="dialog = false">
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
-      </v-card-title>
-
-      <v-card-text v-if="loading" class="text-center py-8">
+  <EditDialog
+    v-model="dialog"
+    test-id="runner-health-dialog"
+    :title="runner ? `${dialogTitle}: ${runner.name}` : dialogTitle"
+    icon="mdi-heart-pulse"
+    :cancel-button-text="$t('close')"
+    :max-width="900"
+    expandable
+    name="runnerHealth"
+  >
+    <template v-slot:form>
+      <div v-if="loading" class="text-center py-8">
         <v-progress-circular indeterminate color="primary" />
-      </v-card-text>
+      </div>
 
-      <v-card-text v-else-if="error" class="py-4">
-        <v-alert type="error" density="compact" variant="outlined">{{ error }}</v-alert>
-      </v-card-text>
+      <div v-else-if="error" class="py-4">
+        <v-alert type="error" density="compact" variant="tonal">{{ error }}</v-alert>
+      </div>
 
-      <v-card-text v-else-if="health || dockerAdmin || kubernetesAdmin" class="py-2 mb-4">
+      <div v-else-if="health || dockerAdmin || kubernetesAdmin" class="py-2 mb-4">
         <v-list-subheader v-if="health" class="px-0">{{ $t('runnerHealth') }}</v-list-subheader>
         <v-card
           v-if="health"
@@ -198,8 +197,8 @@
                 <v-btn
                   class="mt-3"
                   size="small"
-                  variant="outlined"
-                  color="primary"
+                  variant="text"
+                  color="blue-darken-1"
                   data-testid="runner-docker-policy-edit"
                   @click="beginDockerPolicyEdit"
                 >
@@ -274,7 +273,8 @@
                     </v-col>
                   </v-row>
                   <v-btn
-                    color="primary"
+                    variant="text"
+                    color="blue-darken-1"
                     size="small"
                     :loading="savingDockerPolicy"
                     data-testid="runner-docker-policy-save"
@@ -283,6 +283,7 @@
                     Save policy
                   </v-btn>
                   <v-btn
+                    color="blue-darken-1"
                     size="small"
                     variant="text"
                     class="ml-2"
@@ -318,8 +319,9 @@
                     </div>
                   </div>
                   <v-btn
+                    variant="text"
                     size="small"
-                    color="warning"
+                    color="blue-darken-1"
                     :loading="remediatingDockerDiagnostics.includes(
                       dockerDiagnosticKey(diagnostic)
                     )"
@@ -426,9 +428,10 @@
                     </div>
                   </div>
                   <v-btn
+                    variant="text"
                     v-if="diagnostic.remediation"
                     size="small"
-                    color="warning"
+                    color="blue-darken-1"
                     :loading="remediatingKubernetesDiagnostics.includes(
                       kubernetesDiagnosticKey(diagnostic)
                     )"
@@ -517,7 +520,7 @@
             <v-btn
               data-testid="runner-history-load-more"
               variant="text"
-              color="primary"
+              color="blue-darken-1"
               :loading="historyLoading"
               @click="loadMore"
             >
@@ -525,16 +528,18 @@
             </v-btn>
           </v-card-actions>
         </v-card>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+      </div>
+    </template>
+  </EditDialog>
 </template>
 
 <script>
 import axios from 'axios';
 import { getErrorMessage } from '@/lib/error';
+import EditDialog from '@/components/EditDialog.vue';
 
 export default {
+  components: { EditDialog },
   emits: ['update:modelValue'],
   props: {
     modelValue: Boolean,
@@ -967,22 +972,6 @@ export default {
 </script>
 
 <style scoped>
-.RunnerHealthDialog__title {
-  display: flex;
-  flex-wrap: nowrap;
-}
-
-.RunnerHealthDialog__titleText {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: normal;
-}
-
-.RunnerHealthDialog__title .v-btn {
-  flex: 0 0 auto;
-  align-self: flex-start;
-}
-
 .RunnerHealthDialog__healthTable {
   background: transparent !important;
 }
@@ -1037,15 +1026,6 @@ export default {
 }
 
 @media (max-width: 600px) {
-  .RunnerHealthDialog__title {
-    padding: 16px;
-  }
-
-  .RunnerHealthDialog__titleText {
-    font-size: 1.25rem;
-    line-height: 1.35;
-  }
-
   .RunnerHealthDialog__healthTable td:first-child {
     width: 105px !important;
     min-width: 105px;

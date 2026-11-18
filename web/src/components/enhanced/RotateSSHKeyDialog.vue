@@ -1,11 +1,26 @@
 <template>
-  <v-dialog v-model="valueModel" max-width="640">
-    <v-card v-if="rotationItem" class="generated-ssh-key-rotation">
-      <v-card-title>Rotate SSH key</v-card-title>
-      <v-card-text>
-        <v-alert density="compact" variant="tonal" type="warning">
-          Update every authorized_keys destination with the new public key immediately.
-          Running jobs keep their already loaded key.
+  <EditDialog
+    v-model="valueModel"
+    test-id="rotateSSHKeyDialog"
+    :title="$t('sshRotateTitle')"
+    icon="mdi-refresh"
+    :save-button-text="$t('sshRotate')"
+    :save-disabled="rotationLoading"
+    :max-width="640"
+  >
+    <template v-slot:form="{ onError, needSave, needReset }">
+      <!-- The page rotates and closes the dialog; until then it stays open. -->
+      <DialogForm
+        v-if="rotationItem"
+        class="generated-ssh-key-rotation"
+        :need-save="needSave"
+        :need-reset="needReset"
+        :submit="requestRotation"
+        @save="onError"
+        @error="onError"
+      >
+        <v-alert density="compact" variant="tonal" type="warning" class="mb-3">
+          {{ $t('sshRotateWarning') }}
         </v-alert>
         <ObjectRefsView
           object-title="access key"
@@ -18,46 +33,31 @@
           :items="algorithms"
           item-value="id"
           item-title="name"
-          label="Key algorithm"
+          :label="$t('sshKeyAlgorithm')"
           variant="outlined"
           density="compact"
           :disabled="rotationLoading"
         />
+        <v-progress-linear v-if="rotationLoading" indeterminate class="mb-2" />
         <v-alert
           v-if="rotationError"
           density="compact"
           variant="tonal"
           type="error"
         >{{ rotationError }}</v-alert>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn
-          variant="text"
-          :disabled="rotationLoading"
-          @click="$emit('update:modelValue', false)"
-        >
-          Cancel
-        </v-btn>
-        <v-btn
-          color="primary"
-          :loading="rotationLoading"
-          :disabled="rotationLoading"
-          @click="$emit('rotate')"
-        >
-          Rotate key
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+      </DialogForm>
+    </template>
+  </EditDialog>
 </template>
 
 <script>
 import ObjectRefsView from '@/components/ObjectRefsView.vue';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 export default {
   emits: ['rotate', 'update:modelValue', 'update:rotationAlgorithm'],
-  components: { ObjectRefsView },
+  components: { ObjectRefsView, EditDialog, DialogForm },
   props: {
     modelValue: Boolean,
     rotationItem: Object,
@@ -67,6 +67,11 @@ export default {
     algorithms: Array,
     rotationLoading: Boolean,
     rotationError: String,
+  },
+  methods: {
+    requestRotation() {
+      this.$emit('rotate');
+    },
   },
   computed: {
     valueModel: {
