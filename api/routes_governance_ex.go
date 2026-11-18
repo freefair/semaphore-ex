@@ -21,6 +21,7 @@ func registerEnhancedGovernanceRoutes(
 	policyGuardrailController pro_interfaces.PolicyGuardrailController,
 	delegatedProjectRolesSnapshot func(http.Handler) http.Handler,
 	globalSystemPermission func(http.Handler) http.Handler,
+	store db.Store,
 ) {
 	globalNotificationManage := func(handler http.Handler) http.Handler {
 		return delegatedProjectRolesSnapshot(EnhancedGlobalPermissionAuditMiddleware(auditFacade)(
@@ -163,7 +164,13 @@ func registerEnhancedGovernanceRoutes(
 	authenticatedAPI.Path("/global-credentials/{credential_id}/rotate").Handler(globalCredentialRotate(http.HandlerFunc(globalCredentialController.Rotate))).Methods("POST")
 	authenticatedAPI.Path("/global-credentials/{credential_id}/usage").Handler(globalCredentialUsage(http.HandlerFunc(globalCredentialController.ListUsage))).Methods("GET", "HEAD")
 	authenticatedAPI.Path("/global-credentials/{credential_id}/impact").Handler(globalCredentialAnyRead(http.HandlerFunc(globalCredentialController.GetImpact))).Methods("GET", "HEAD")
-	authenticatedAPI.Path("/global-credentials/{credential_id}").Handler(globalCredentialDelete(http.HandlerFunc(globalCredentialController.Delete))).Methods("DELETE")
+	// A deletion is confirmed against a list of what it affects, so the
+	// route exists only where the store can list a credential's dependents.
+	if references, ok := store.(db.GlobalCredentialReferenceRepository); ok {
+		globalCredentialDeleteController := NewGlobalCredentialDeleteController(globalCredentialController, references)
+		authenticatedAPI.Path("/global-credentials/{credential_id}/dependents").Handler(globalCredentialMetadata(http.HandlerFunc(globalCredentialDeleteController.Dependents))).Methods("GET", "HEAD")
+		authenticatedAPI.Path("/global-credentials/{credential_id}").Handler(globalCredentialDelete(http.HandlerFunc(globalCredentialDeleteController.Delete))).Methods("DELETE")
+	}
 	authenticatedAPI.Path("/global-credentials/{credential_id}/grants").Handler(globalCredentialGrant(http.HandlerFunc(globalCredentialController.ListGrants))).Methods("GET", "HEAD")
 	authenticatedAPI.Path("/global-credentials/{credential_id}/grants").Handler(globalCredentialGrant(http.HandlerFunc(globalCredentialController.CreateGrant))).Methods("POST")
 	authenticatedAPI.Path("/global-credentials/{credential_id}/grants/{grant_id}").Handler(globalCredentialGrant(http.HandlerFunc(globalCredentialController.UpdateGrant))).Methods("PUT")

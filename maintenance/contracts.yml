@@ -2666,6 +2666,12 @@ symbols:
       *time.Time "db:\"revoked_at\" json:\"revoked_at,omitempty\""; Created time.Time "db:\"created\" json:\"created\""; Updated time.Time
       "db:\"updated\" json:\"updated\""}
     implementation: core
+  - name: db:GlobalCredentialGrantDependent
+    signature: struct{ProjectID int "db:\"project_id\" json:\"project_id\""; ProjectName string "db:\"project_name\" json:\"project_name\""; Status db.GlobalCredentialGrantStatus "db:\"status\" json:\"status\""}
+    implementation: core
+    behavior_tests:
+    - db/sql/global_credential_test.go::TestGlobalCredentialDeleteRemovesGrantsAndKeepsReferences
+    - api/global_credential_delete_ex_test.go::TestGlobalCredentialDependentsListGrantsAndReferences
   - name: db:GlobalCredentialGrantOperation
     signature: int64
     implementation: core
@@ -2718,6 +2724,18 @@ symbols:
     behavior_tests:
     - db/sql/global_secret_storage_ex_test.go::TestInfisicalGlobalCredentialReferenceValidation
     - services/server/global_secret_storage_ex_test.go::TestGlobalInfisicalSecretSourceResolvesGlobalCredentials
+  - name: db:GlobalCredentialReference
+    signature: struct{ProjectID int "db:\"project_id\" json:\"project_id\""; ProjectName string "db:\"project_name\" json:\"project_name\""; EnvironmentID int "db:\"environment_id\" json:\"environment_id\""; EnvironmentName string "db:\"environment_name\" json:\"environment_name\""; Name string "db:\"name\" json:\"name\""; Target db.EnvironmentCredentialTarget "db:\"target\" json:\"target\""}
+    implementation: core
+    behavior_tests:
+    - db/sql/global_credential_test.go::TestGlobalCredentialDeleteRemovesGrantsAndKeepsReferences
+    - api/global_credential_delete_ex_test.go::TestGlobalCredentialDependentsListGrantsAndReferences
+  - name: db:GlobalCredentialReferenceRepository
+    signature: interface{GetGlobalCredentialGrantDependents(credentialID int) ([]db.GlobalCredentialGrantDependent, error); GetGlobalCredentialReferences(credentialID int) ([]db.GlobalCredentialReference, error)}
+    implementation: core
+    behavior_tests:
+    - db/sql/global_credential_test.go::TestGlobalCredentialDeleteRemovesGrantsAndKeepsReferences
+    - api/global_credential_delete_ex_test.go::TestGlobalCredentialDependentsListGrantsAndReferences
   - name: db:GlobalCredentialRepository
     signature: >-
       interface{CreateGlobalCredential(db.GlobalCredential, db.GlobalCredentialVersion) (db.GlobalCredential, db.GlobalCredentialVersion,

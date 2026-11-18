@@ -63,12 +63,10 @@ func TestGlobalCredentialRepositoryGuardsStateTransitionsAndStaleWrites(t *testi
 	grant, err := store.CreateGlobalCredentialGrant(db.GlobalCredentialGrant{CredentialID: credential.ID, ProjectID: project.ID, Operations: db.GlobalCredentialGrantOperationReference, Status: db.GlobalCredentialGrantStatusActive, CreatedByUserID: owner.ID, Created: now})
 	require.NoError(t, err)
 
-	assert.ErrorIs(t, store.DeleteGlobalCredential(credential.ID, credential.Revision), db.ErrGlobalCredentialEnabled)
 	disabled, err := store.SetGlobalCredentialEnabled(credential.ID, false, credential.Revision, now)
 	require.NoError(t, err)
 	_, err = store.SetGlobalCredentialEnabled(credential.ID, true, credential.Revision, now)
 	assert.ErrorIs(t, err, db.ErrGlobalCredentialRevisionConflict)
-	assert.ErrorIs(t, store.DeleteGlobalCredential(credential.ID, disabled.Revision), db.ErrGlobalCredentialGrantsExist)
 
 	actorID := owner.ID
 	revoked, err := store.SetGlobalCredentialGrantStatus(credential.ID, grant.ID, db.GlobalCredentialGrantStatusRevoked, grant.Revision, &actorID, now)
@@ -83,6 +81,52 @@ func TestGlobalCredentialRepositoryGuardsStateTransitionsAndStaleWrites(t *testi
 	require.NoError(t, err)
 	require.NoError(t, store.DeleteGlobalCredentialGrant(credential.ID, grant.ID, revoked.Revision))
 	require.NoError(t, store.DeleteGlobalCredential(credential.ID, disabled.Revision))
+}
+
+func TestGlobalCredentialDeleteRemovesGrantsAndKeepsReferences(t *testing.T) {
+	store := InitConfigCreateTestStore()
+	t.Cleanup(store.Close)
+	owner, err := store.CreateUserWithoutPassword(db.User{Username: "credential-delete-owner", Name: "Owner", Email: "credential-delete-owner@example.test"})
+	require.NoError(t, err)
+	project, err := store.CreateProject(db.Project{Name: "Credential delete project"})
+	require.NoError(t, err)
+	other, err := store.CreateProject(db.Project{Name: "Credential delete other"})
+	require.NoError(t, err)
+	now := time.Date(2026, time.November, 18, 12, 0, 0, 0, time.UTC)
+	credential, _, err := store.CreateGlobalCredential(db.GlobalCredential{Type: db.GlobalCredentialTypeString, DisplayName: "Deploy", OwnerUserID: owner.ID, Enabled: true, Created: now}, db.GlobalCredentialVersion{MaterialKind: db.GlobalCredentialMaterialLocalEncrypted, EncryptedMaterial: "envelope", CreatedByUserID: owner.ID})
+	require.NoError(t, err)
+	_, err = store.CreateGlobalCredentialGrant(db.GlobalCredentialGrant{CredentialID: credential.ID, ProjectID: project.ID, Operations: db.GlobalCredentialGrantOperationReference, Status: db.GlobalCredentialGrantStatusActive, CreatedByUserID: owner.ID, Created: now})
+	require.NoError(t, err)
+	revocable, err := store.CreateGlobalCredentialGrant(db.GlobalCredentialGrant{CredentialID: credential.ID, ProjectID: other.ID, Operations: db.GlobalCredentialGrantOperationReference, Status: db.GlobalCredentialGrantStatusActive, CreatedByUserID: owner.ID, Created: now})
+	require.NoError(t, err)
+	actorID := owner.ID
+	_, err = store.SetGlobalCredentialGrantStatus(credential.ID, revocable.ID, db.GlobalCredentialGrantStatusRevoked, revocable.Revision, &actorID, now)
+	require.NoError(t, err)
+	references := []db.EnvironmentCredential{{Name: "deploy_token", Target: db.EnvironmentCredentialTargetVar, CredentialID: credential.ID}}
+	environment, err := store.CreateEnvironment(db.Environment{ProjectID: project.ID, Name: "Deploy group", JSON: "{}", Credentials: references, CredentialsSet: true})
+	require.NoError(t, err)
+	listed, err := store.GetGlobalCredentialReferences(credential.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []db.GlobalCredentialReference{{ProjectID: project.ID, ProjectName: project.Name, EnvironmentID: environment.ID, EnvironmentName: environment.Name, Name: "deploy_token", Target: db.EnvironmentCredentialTargetVar}}, listed)
+
+	dependents, err := store.GetGlobalCredentialGrantDependents(credential.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []db.GlobalCredentialGrantDependent{
+		{ProjectID: other.ID, ProjectName: other.Name, Status: db.GlobalCredentialGrantStatusRevoked},
+		{ProjectID: project.ID, ProjectName: project.Name, Status: db.GlobalCredentialGrantStatusActive},
+	}, dependents, "ordered by project name")
+
+	assert.ErrorIs(t, store.DeleteGlobalCredential(credential.ID, credential.Revision+1), db.ErrGlobalCredentialRevisionConflict)
+	require.NoError(t, store.DeleteGlobalCredential(credential.ID, credential.Revision), "an enabled credential with active and revoked grants is deleted in one step")
+
+	_, err = store.GetGlobalCredential(credential.ID)
+	assert.ErrorIs(t, err, db.ErrNotFound)
+	grants, err := store.GetGlobalCredentialGrants(credential.ID, db.RetrieveQueryParams{Count: 10})
+	require.NoError(t, err)
+	assert.Empty(t, grants)
+	kept, err := store.GetEnvironment(project.ID, environment.ID)
+	require.NoError(t, err)
+	assert.Equal(t, references, kept.Credentials, "the Variable Group keeps its reference so it can be bound again")
 }
 
 func TestGlobalCredentialRepositoryConcurrentRotationUsesRevisionCAS(t *testing.T) {

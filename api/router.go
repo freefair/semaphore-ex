@@ -331,6 +331,7 @@ func Route(
 		policyGuardrailController,
 		delegatedProjectRolesSnapshot,
 		globalSystemPermission,
+		store,
 	)
 	secretBrowseService := newSecretBrowseService(store, encryptionService)
 	registerGlobalSecretStorages(authenticatedAPI, store, accessKeyService, secretBrowseService, auditFacade, delegatedProjectRolesSnapshot)

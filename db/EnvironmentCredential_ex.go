@@ -116,3 +116,30 @@ type TaskCredentialPrincipalRepository interface {
 	// a change is in progress.
 	GetTaskCredentialPrincipal(task Task) (userID int, ok bool, err error)
 }
+
+// GlobalCredentialReference names one Variable Group that references a global
+// credential, so an administrator sees what a deletion leaves broken.
+type GlobalCredentialReference struct {
+	ProjectID       int                         `db:"project_id" json:"project_id"`
+	ProjectName     string                      `db:"project_name" json:"project_name"`
+	EnvironmentID   int                         `db:"environment_id" json:"environment_id"`
+	EnvironmentName string                      `db:"environment_name" json:"environment_name"`
+	Name            string                      `db:"name" json:"name"`
+	Target          EnvironmentCredentialTarget `db:"target" json:"target"`
+}
+
+// GlobalCredentialGrantDependent names one project a deletion removes a grant
+// from, whatever the grant's status.
+type GlobalCredentialGrantDependent struct {
+	ProjectID   int                         `db:"project_id" json:"project_id"`
+	ProjectName string                      `db:"project_name" json:"project_name"`
+	Status      GlobalCredentialGrantStatus `db:"status" json:"status"`
+}
+
+// GlobalCredentialReferenceRepository lists what depends on a global
+// credential. *SqlDb implements it; callers obtain it by type assertion so
+// db.Store stays unchanged for upstream merges.
+type GlobalCredentialReferenceRepository interface {
+	GetGlobalCredentialReferences(credentialID int) ([]GlobalCredentialReference, error)
+	GetGlobalCredentialGrantDependents(credentialID int) ([]GlobalCredentialGrantDependent, error)
+}

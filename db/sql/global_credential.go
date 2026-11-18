@@ -492,23 +492,18 @@ func (d *SqlDb) DeleteGlobalCredential(id, expectedRevision int) error {
 	if expectedRevision <= 0 || record.Revision != expectedRevision {
 		return db.ErrGlobalCredentialRevisionConflict
 	}
-	if record.Enabled {
-		return db.ErrGlobalCredentialEnabled
+	// The confirmed deletion takes the credential's grants with it. Variable
+	// Group references deliberately stay: they are shown as broken and block
+	// a task instead of letting it run without the value. The revision
+	// predicate makes a concurrent change abort the whole transaction.
+	if _, err = tx.Exec(d.PrepareQuery("delete from global_credential_grant where credential_id=?"), id); err != nil {
+		return err
 	}
-	// Keep the grant guard in the same delete predicate. This closes the gap
-	// between a prior count and delete when another transaction creates a grant.
-	result, err := tx.Exec(d.PrepareQuery("delete from global_credential where id=? and revision=? and enabled=? and not exists (select 1 from global_credential_grant where credential_id=?)"), id, expectedRevision, false, id)
+	result, err := tx.Exec(d.PrepareQuery("delete from global_credential where id=? and revision=?"), id, expectedRevision)
 	if err != nil {
 		return mapGlobalCredentialDeleteError(err)
 	}
 	if err = requireOneRow(result, db.ErrGlobalCredentialRevisionConflict); err != nil {
-		grants, countErr := tx.SelectInt(d.PrepareQuery("select count(1) from global_credential_grant where credential_id=?"), id)
-		if countErr != nil {
-			return countErr
-		}
-		if grants != 0 {
-			return db.ErrGlobalCredentialGrantsExist
-		}
 		return err
 	}
 	return tx.Commit()

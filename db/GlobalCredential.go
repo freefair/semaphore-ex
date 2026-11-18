@@ -20,7 +20,7 @@ var (
 	ErrGlobalCredentialGrantExists      = errors.New("global credential grant already exists")
 	ErrGlobalCredentialGrantDependency  = errors.New("global credential grant dependency conflict")
 	ErrGlobalCredentialEnabled          = errors.New("global credential must be disabled before deletion")
-	ErrGlobalCredentialGrantsExist      = errors.New("global credential grants must be deleted before deletion")
+	ErrGlobalCredentialGrantsExist      = errors.New("a grant was added to the global credential during deletion")
 )
 
 // GlobalCredentialType deliberately starts with the only executable shape

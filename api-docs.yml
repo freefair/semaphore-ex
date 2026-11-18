@@ -2550,6 +2550,8 @@ definitions:
     $ref: "./api-docs-ex.yml#/definitions/GlobalCredentialUsage"
   GlobalCredentialImpact:
     $ref: "./api-docs-ex.yml#/definitions/GlobalCredentialImpact"
+  GlobalCredentialDependents:
+    $ref: "./api-docs-ex.yml#/definitions/GlobalCredentialDependents"
 securityDefinitions:
   cookie:
     type: apiKey
@@ -5567,6 +5569,8 @@ paths:
     $ref: "./api-docs-ex.yml#/paths/~1global-credentials~1{credential_id}~1usage"
   /global-credentials/{credential_id}/impact:
     $ref: "./api-docs-ex.yml#/paths/~1global-credentials~1{credential_id}~1impact"
+  /global-credentials/{credential_id}/dependents:
+    $ref: "./api-docs-ex.yml#/paths/~1global-credentials~1{credential_id}~1dependents"
   /global-credentials/{credential_id}/grants:
     $ref: "./api-docs-ex.yml#/paths/~1global-credentials~1{credential_id}~1grants"
   /global-credentials/{credential_id}/grants/{grant_id}:

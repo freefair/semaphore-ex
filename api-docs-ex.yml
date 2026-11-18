@@ -2534,6 +2534,44 @@ definitions:
         type: integer
       snapshot:
         $ref: ./api-docs.yml#/definitions/GlobalCredentialResolutionSnapshot
+  GlobalCredentialDependents:
+    type: object
+    required:
+    - grants
+    - references
+    properties:
+      grants:
+        type: array
+        items:
+          type: object
+          required: [project_id, project_name, status]
+          properties:
+            project_id:
+              type: integer
+            project_name:
+              type: string
+            status:
+              type: string
+              enum: [active, revoked]
+      references:
+        type: array
+        items:
+          type: object
+          required: [project_id, project_name, environment_id, environment_name, name, target]
+          properties:
+            project_id:
+              type: integer
+            project_name:
+              type: string
+            environment_id:
+              type: integer
+            environment_name:
+              type: string
+            name:
+              type: string
+            target:
+              type: string
+              enum: [var, env]
   GlobalCredentialImpact:
     type: object
     description: Value-free transition preview for rotation, grant, disable, and deletion decisions.
@@ -4820,8 +4858,10 @@ paths:
     delete:
       tags:
       - global-credential
-      summary: Delete a disabled, ungranted global credential
-      description: Requires global.credentials.metadata.manage. The credential must be disabled and have no grants.
+      summary: Delete a global credential together with its grants
+      description: Requires global.credentials.metadata.manage. The credential's grants are deleted in the same
+        transaction. Variable Group references stay and block a task until they are bound again; list them first
+        with the dependents endpoint.
       parameters:
       - name: expected_revision
         in: query
@@ -4829,11 +4869,17 @@ paths:
         type: integer
         minimum: 1
         x-example: 1
+      - name: confirm_name
+        in: query
+        required: true
+        type: string
+        description: The credential's current display name, typed by the person confirming the deletion.
+        x-example: Deploy
       responses:
         204:
-          description: Credential deleted
+          description: Credential and grants deleted
         400:
-          description: Invalid or ambiguous revision
+          description: Invalid or ambiguous revision, or a confirmation that does not match the name
         403:
           description: Missing metadata-management permission
         404:
@@ -4960,6 +5006,24 @@ paths:
             $ref: ./api-docs.yml#/definitions/GlobalCredentialImpact
         403:
           description: Missing global credential permission
+        404:
+          description: Credential not found
+  /global-credentials/{credential_id}/dependents:
+    parameters:
+    - $ref: ./api-docs.yml#/parameters/credential_id
+    get:
+      tags:
+      - global-credential
+      summary: List what deleting a credential affects
+      description: Requires global.credentials.metadata.manage. Lists the projects whose grants a deletion removes
+        and the Variable Group references it leaves broken.
+      responses:
+        200:
+          description: Grants and references
+          schema:
+            $ref: ./api-docs.yml#/definitions/GlobalCredentialDependents
+        403:
+          description: Missing metadata-management permission
         404:
           description: Credential not found
   /global-credentials/{credential_id}/grants:

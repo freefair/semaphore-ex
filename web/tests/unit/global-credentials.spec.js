@@ -39,10 +39,9 @@ describe('Global credential administration', () => {
     };
     const context = {
       createForm: GlobalCredentials.data().createForm,
+      assertMaterial: GlobalCredentials.methods.assertMaterial,
       materialPayload: GlobalCredentials.methods.materialPayload,
-      closeCreate: GlobalCredentials.methods.closeCreate,
       load: async () => {},
-      notifyError: () => { throw new Error('unexpected failure'); },
     };
     context.createForm.displayName = 'Registry';
     context.createForm.stringValue = 'must-not-remain';
@@ -60,7 +59,7 @@ describe('Global credential administration', () => {
     expect(context.createForm.stringValue).to.equal('');
   });
 
-  it('clears rotation material after a failed request', async () => {
+  it('clears rotation material after a failed request and reports the error to the dialog', async () => {
     axios.post = async () => { throw new Error('failed'); };
     const context = {
       rotateForm: {
@@ -69,14 +68,19 @@ describe('Global credential administration', () => {
         materialKind: 'local_encrypted',
         stringValue: 'must-not-remain',
       },
+      assertMaterial: GlobalCredentials.methods.assertMaterial,
       materialPayload: GlobalCredentials.methods.materialPayload,
-      closeRotate: GlobalCredentials.methods.closeRotate,
       load: async () => {},
-      notifyError: () => {},
     };
 
-    await GlobalCredentials.methods.rotateCredential.call(context);
+    let failure;
+    try {
+      await GlobalCredentials.methods.rotateCredential.call(context);
+    } catch (error) {
+      failure = error;
+    }
 
+    expect(failure.message).to.equal('failed');
     expect(context.rotateForm.stringValue).to.equal('');
   });
 
@@ -114,10 +118,11 @@ describe('Global credential administration', () => {
       grantCredential: { id: 9 },
       grants: [],
       grantProjects: [],
-      notifyError: () => { throw new Error('unexpected failure'); },
+      grantError: null,
     };
 
     await GlobalCredentials.methods.loadGrants.call(context);
+    expect(context.grantError).to.equal(null);
 
     expect(calls).to.have.members([
       '/api/global-credentials/9/grants?count=100&offset=0',
@@ -131,9 +136,11 @@ describe('Global credential administration', () => {
     axios.delete = async (url) => { requests.push({ method: 'delete', url }); };
     const context = {
       grantCredential: { id: 9 },
+      grantSaving: false,
+      grantError: null,
       loadGrants: async () => {},
       loadImpact: async () => {},
-      notifyError: () => { throw new Error('unexpected failure'); },
+      changeGrants: GlobalCredentials.methods.changeGrants,
     };
 
     await GlobalCredentials.methods.setGrantStatus.call(context, { id: 4, revision: 3 }, 'revoke');
@@ -170,24 +177,27 @@ describe('Global credential administration', () => {
       grantSaving: false,
       grants: [],
       grantProjects: [],
+      grantError: null,
       impact: { credential_id: 9, active_grant_count: 0 },
       loadGrants: GlobalCredentials.methods.loadGrants,
       loadImpact: GlobalCredentials.methods.loadImpact,
-      notifyError: (error) => { throw error; },
+      changeGrants: GlobalCredentials.methods.changeGrants,
     };
 
     await GlobalCredentials.methods.createGrant.call(context);
 
+    expect(context.grantError).to.equal(null);
     expect(calls).to.include('/api/global-credentials/9/impact');
     expect(context.impact.active_grant_count).to.equal(1);
   });
 
   it('does not render a fake version for denied pre-resolution attempts', () => {
-    expect(GlobalCredentials.methods.usageVersionLabel({
+    const context = { $t: (key) => key };
+    expect(GlobalCredentials.methods.usageVersionLabel.call(context, {
       credential_version: 0,
       version_fingerprint: '',
-    })).to.equal('Not resolved');
-    expect(GlobalCredentials.methods.usageVersionLabel({ credential_version: 2 })).to.equal('v2');
+    })).to.equal('gcNotResolved');
+    expect(GlobalCredentials.methods.usageVersionLabel.call(context, { credential_version: 2 })).to.equal('v2');
   });
 
   it('loads value-free usage history and impact before credential changes', async () => {
@@ -216,9 +226,10 @@ describe('Global credential administration', () => {
       usage: [],
       usageDialog: false,
       usageLoading: false,
+      usageError: null,
       impact: null,
+      enabledDialog: false,
       enabledTarget: null,
-      notifyError: () => { throw new Error('unexpected failure'); },
       loadImpact: GlobalCredentials.methods.loadImpact,
     };
 
@@ -233,6 +244,52 @@ describe('Global credential administration', () => {
       .not.to.have.any.keys('value', 'material', 'external_reference');
     expect(context.impact.usage_count).to.equal(3);
     expect(context.enabledTarget.enabled).to.equal(false);
+    expect(context.enabledDialog).to.equal(true);
+    expect(context.usageError).to.equal(null);
+  });
+
+  it('lists what a deletion affects before the name is typed', async () => {
+    const dependents = {
+      grants: [{ project_id: 4, project_name: 'Web', status: 'active' }],
+      references: [{
+        project_id: 4, project_name: 'Web', environment_id: 8, environment_name: 'Production', name: 'token', target: 'var',
+      }],
+    };
+    axios.get = async (url) => {
+      expect(url).to.equal('/api/global-credentials/9/dependents');
+      return { data: dependents };
+    };
+    const context = {
+      deleteDialog: false, deleteTarget: null, deleteConfirmation: 'stale', dependents: null, pageError: null,
+    };
+
+    await GlobalCredentials.methods.openDelete.call(context, { id: 9, revision: 3, display_name: 'Registry' });
+
+    expect(context.deleteDialog).to.equal(true);
+    expect(context.deleteConfirmation).to.equal('');
+    expect(context.dependents).to.deep.equal(dependents);
+    const confirmed = (typed) => GlobalCredentials.computed.deleteConfirmed.call({
+      deleteTarget: context.deleteTarget, dependents, deleteConfirmation: typed,
+    });
+    expect(confirmed('')).to.equal(false);
+    expect(confirmed('registry')).to.equal(false);
+    expect(confirmed('Registry')).to.equal(true);
+  });
+
+  it('deletes with the revision and the typed name', async () => {
+    let deleted;
+    axios.delete = async (url) => { deleted = url; };
+    let reloaded = false;
+    const context = {
+      deleteTarget: { id: 9, revision: 3, display_name: 'Deploy & Co' },
+      deleteConfirmation: 'Deploy & Co',
+      load: async () => { reloaded = true; },
+    };
+
+    await GlobalCredentials.methods.deleteCredential.call(context);
+
+    expect(deleted).to.equal('/api/global-credentials/9?expected_revision=3&confirm_name=Deploy+%26+Co');
+    expect(reloaded).to.equal(true);
   });
 });
 

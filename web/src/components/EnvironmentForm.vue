@@ -656,6 +656,8 @@
                     item-value="value"
                     :placeholder="$t('varGroupGlobalCredential')"
                     :rules="[(v) => !!v || $t('varGroupGlobalCredentialRequired')]"
+                    :error-messages="credentialBroken(props.item)
+                      ? [$t('varGroupGlobalCredentialBroken')] : []"
                     class="EnvField"
                     :disabled="grantedCredentials == null"
                     data-testid="varGroup-globalCredentialSelect"
@@ -1443,11 +1445,18 @@ export default {
       // A reference stays visible after its grant ends; the task is blocked at start.
       if (row.credential_id && !choices.some((choice) => choice.value === row.credential_id)) {
         choices.push({
-          title: this.$t('varGroupGlobalCredentialUnavailable', { id: row.credential_id }),
+          title: this.$t('varGroupGlobalCredentialUnavailable'),
           value: row.credential_id,
         });
       }
       return choices;
+    },
+
+    // A reference whose credential was deleted or is no longer granted stays in
+    // the group so it can be bound again; a task using the group is blocked.
+    credentialBroken(row) {
+      return this.grantedCredentials != null && row.credential_id != null
+        && !this.grantedCredentials.some((c) => c.credential_id === row.credential_id);
     },
 
     credentialNameRule(row) {

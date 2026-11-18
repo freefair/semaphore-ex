@@ -60,3 +60,28 @@ func (d *SqlDb) saveEnvironmentCredentials(env db.Environment, replace bool) err
 	}
 	return tx.Commit()
 }
+
+// GetGlobalCredentialReferences lists every Variable Group reference of the
+// credential across projects, ordered for a stable confirmation list.
+func (d *SqlDb) GetGlobalCredentialReferences(credentialID int) ([]db.GlobalCredentialReference, error) {
+	references := make([]db.GlobalCredentialReference, 0)
+	_, err := d.selectAll(&references,
+		"select r.project_id, p.name project_name, r.environment_id, e.name environment_name, r.name, r.target "+
+			"from project__environment_credential r "+
+			"join project p on p.id=r.project_id "+
+			"join project__environment e on e.id=r.environment_id and e.project_id=r.project_id "+
+			"where r.credential_id=? order by p.name, p.id, e.name, e.id, r.name",
+		credentialID)
+	return references, err
+}
+
+// GetGlobalCredentialGrantDependents lists the projects holding a grant of the
+// credential, active or revoked.
+func (d *SqlDb) GetGlobalCredentialGrantDependents(credentialID int) ([]db.GlobalCredentialGrantDependent, error) {
+	grants := make([]db.GlobalCredentialGrantDependent, 0)
+	_, err := d.selectAll(&grants,
+		"select g.project_id, p.name project_name, g.status from global_credential_grant g "+
+			"join project p on p.id=g.project_id where g.credential_id=? order by p.name, p.id",
+		credentialID)
+	return grants, err
+}

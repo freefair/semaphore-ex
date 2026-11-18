@@ -56,7 +56,7 @@ func (s *globalCredentialFacadeStub) CreateGlobalCredential(_ context.Context, a
 	return globalCredentialSummary(), s.err
 }
 func (s *globalCredentialFacadeStub) GetGlobalCredential(context.Context, int) (pro_interfaces.GlobalCredentialDTO, error) {
-	return pro_interfaces.GlobalCredentialDTO{}, s.err
+	return pro_interfaces.GlobalCredentialDTO{DisplayName: "Deploy"}, s.err
 }
 func (s *globalCredentialFacadeStub) ListGlobalCredentials(context.Context, db.RetrieveQueryParams) ([]pro_interfaces.GlobalCredentialSummaryDTO, error) {
 	return nil, s.err
@@ -71,7 +71,8 @@ func (s *globalCredentialFacadeStub) RotateGlobalCredential(_ context.Context, a
 	s.actorID, s.credentialID, s.revision, s.rotateInput = actorID, credentialID, revision, input
 	return globalCredentialSummary(), s.err
 }
-func (s *globalCredentialFacadeStub) DeleteGlobalCredential(context.Context, int, int, int) error {
+func (s *globalCredentialFacadeStub) DeleteGlobalCredential(_ context.Context, actorID, credentialID, revision int) error {
+	s.actorID, s.credentialID, s.revision = actorID, credentialID, revision
 	return s.err
 }
 func (s *globalCredentialFacadeStub) CreateGlobalCredentialGrant(_ context.Context, actorID, credentialID int, input pro_interfaces.GlobalCredentialGrantInput) (pro_interfaces.GlobalCredentialGrantDTO, error) {
@@ -191,15 +192,6 @@ func TestGlobalCredentialUsageRoutesRejectAmbiguousAndUnknownFilters(t *testing.
 		}
 		assert.Equal(t, http.StatusBadRequest, response.Code, target)
 	}
-}
-
-func TestGlobalCredentialDeleteRejectsAmbiguousRevision(t *testing.T) {
-	controller := NewGlobalCredentialController(nil)
-	request := httptest.NewRequest(http.MethodDelete, "/global-credentials/7?expected_revision=1&expected_revision=2", nil)
-	request = mux.SetURLVars(request, map[string]string{"credential_id": "7"})
-	response := httptest.NewRecorder()
-	controller.Delete(response, request)
-	assert.Equal(t, http.StatusBadRequest, response.Code)
 }
 
 func TestGlobalCredentialControllerMutationsAreValueFree(t *testing.T) {
@@ -324,7 +316,7 @@ func TestGlobalCredentialControllerConflictMessagesAreDistinctAndValueFree(t *te
 	}{
 		{name: "revision", err: pro_interfaces.ErrGlobalCredentialRevisionConflict, want: "Global credential revision conflict", handler: (*GlobalCredentialController).Rotate, method: http.MethodPost, target: "/global-credentials/7/rotate", body: `{"revision":2,"material":{"string_value":"secret"}}`, vars: map[string]string{"credential_id": "7"}},
 		{name: "duplicate grant", err: pro_interfaces.ErrGlobalCredentialGrantExists, want: "Global credential grant already exists", handler: (*GlobalCredentialController).CreateGrant, method: http.MethodPost, target: "/global-credentials/7/grants", body: `{"project_id":4,"operations":1}`, vars: map[string]string{"credential_id": "7"}},
-		{name: "dependency", err: pro_interfaces.ErrGlobalCredentialDependencyConflict, want: "Global credential dependency conflict", handler: (*GlobalCredentialController).Delete, method: http.MethodDelete, target: "/global-credentials/7?expected_revision=2", vars: map[string]string{"credential_id": "7"}},
+		{name: "dependency", err: pro_interfaces.ErrGlobalCredentialDependencyConflict, want: "Global credential dependency conflict", handler: (*GlobalCredentialController).CreateGrant, method: http.MethodPost, target: "/global-credentials/7/grants", body: `{"project_id":4,"operations":1}`, vars: map[string]string{"credential_id": "7"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

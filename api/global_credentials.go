@@ -97,18 +97,6 @@ func (c *GlobalCredentialController) Rotate(w http.ResponseWriter, r *http.Reque
 	value, err := c.service.RotateGlobalCredential(r.Context(), actor.ID, id, request.Revision, request.Material)
 	c.write(w, http.StatusOK, value, err)
 }
-func (c *GlobalCredentialController) Delete(w http.ResponseWriter, r *http.Request) {
-	id, ok := globalCredentialID(w, r, "credential_id")
-	if !ok {
-		return
-	}
-	revision, ok := globalCredentialRevision(w, r)
-	if !ok {
-		return
-	}
-	err := c.service.DeleteGlobalCredential(r.Context(), helpers.UserFromContext(r).ID, id, revision)
-	c.write(w, http.StatusNoContent, nil, err)
-}
 func (c *GlobalCredentialController) ListGranted(w http.ResponseWriter, r *http.Request) {
 	projectID, ok := globalCredentialID(w, r, "project_id")
 	if !ok {

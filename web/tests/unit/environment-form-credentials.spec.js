@@ -44,6 +44,20 @@ describe('variable group global credential references', () => {
   });
   afterEach(() => { wrapper?.unmount(); http.restore(); });
 
+  it('marks a reference to a deleted credential as broken and keeps it', async () => {
+    group.credentials = [{ name: 'TF_VAR_license', target: 'env', credential_id: 99 }];
+    wrapper = mount(Host, { props: { projectId: 7, itemId: 1 } });
+    await flush();
+
+    const [row] = wrapper.vm.credentials;
+    expect(wrapper.vm.credentialBroken(row)).to.equal(true);
+    expect(wrapper.vm.credentialChoices(row)).to.deep.include({ title: 'varGroupGlobalCredentialUnavailable', value: 99 });
+
+    row.credential_id = 4;
+    expect(wrapper.vm.credentialBroken(row)).to.equal(false);
+    group.credentials = [{ name: 'TF_VAR_license', target: 'env', credential_id: 4 }];
+  });
+
   it('offers only credentials the project may reference and saves the references', async () => {
     wrapper = mount(Host, { props: { projectId: 7, itemId: 1 } });
     await flush();
