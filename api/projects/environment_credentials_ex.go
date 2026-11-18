@@ -8,6 +8,7 @@ import (
 	"github.com/semaphoreui/semaphore/api/helpers"
 	"github.com/semaphoreui/semaphore/db"
 	"github.com/semaphoreui/semaphore/pkg/common_errors"
+	"github.com/semaphoreui/semaphore/services/server"
 )
 
 // validateEnvironmentCredentialChanges checks the references a request adds
@@ -45,6 +46,15 @@ func validateEnvironmentCredentialChanges(r *http.Request, env db.Environment, p
 	store := helpers.Store(r)
 	now := time.Now().UTC()
 	for _, reference := range changed {
+		if reference.IsStorageSecret() {
+			// A direct secret must lie inside the scopes a global storage
+			// grants this project now; dispatch checks them again.
+			repo, ok := store.(db.GlobalSecretStorageRepository)
+			if !ok || server.NewProjectSecretSourceService(repo, nil, nil).AuthorizeProjectSecret(env.ProjectID, reference.Secret) != nil {
+				return http.StatusBadRequest, common_errors.NewValidationError("the secret for " + reference.Name + " is not granted to this project")
+			}
+			continue
+		}
 		credential, err := store.GetGlobalCredential(reference.CredentialID)
 		if err != nil {
 			return http.StatusBadRequest, common_errors.NewValidationError("global credential for " + reference.Name + " is not granted to this project")

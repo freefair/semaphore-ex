@@ -44,6 +44,11 @@ func (s *recordingBrowseService) BrowseGlobalStorage(_ context.Context, storageI
 	return []pro_interfaces.SecretBrowseNode{}, s.err
 }
 
+func (s *recordingBrowseService) BrowseGlobalStorageWithin(_ context.Context, storageID int, location pro_interfaces.SecretBrowseLocation, _ []db.GlobalSecretStorageScope) ([]pro_interfaces.SecretBrowseNode, error) {
+	s.storage, s.location, s.scoped = storageID, location, true
+	return []pro_interfaces.SecretBrowseNode{}, s.err
+}
+
 func (s *recordingBrowseService) TestGlobalDraft(context.Context, db.GlobalSecretStorage) (pro_interfaces.SecretBrowseIdentity, error) {
 	return pro_interfaces.SecretBrowseIdentity{Name: "draft"}, s.err
 }

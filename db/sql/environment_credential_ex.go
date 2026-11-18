@@ -1,10 +1,17 @@
 package sql
 
 import (
+	"encoding/json"
 	"sort"
 
 	"github.com/semaphoreui/semaphore/db"
 )
+
+type environmentStorageSecretRow struct {
+	Name      string `db:"name"`
+	Target    string `db:"target"`
+	Reference string `db:"reference"`
+}
 
 type environmentCredentialRow struct {
 	Name         string `db:"name"`
@@ -21,10 +28,25 @@ func (d *SqlDb) fillEnvironmentCredentials(env *db.Environment) error {
 		env.ProjectID, env.ID); err != nil {
 		return err
 	}
-	env.Credentials = make([]db.EnvironmentCredential, 0, len(rows))
+	var secrets []environmentStorageSecretRow
+	if _, err := d.selectAll(&secrets,
+		"select name, target, reference from project__environment_storage_secret where project_id=? and environment_id=?",
+		env.ProjectID, env.ID); err != nil {
+		return err
+	}
+	env.Credentials = make([]db.EnvironmentCredential, 0, len(rows)+len(secrets))
 	for _, row := range rows {
 		env.Credentials = append(env.Credentials, db.EnvironmentCredential{
 			Name: row.Name, Target: db.EnvironmentCredentialTarget(row.Target), CredentialID: row.CredentialID,
+		})
+	}
+	for _, row := range secrets {
+		var reference db.GlobalCredentialExternalReference
+		if err := json.Unmarshal([]byte(row.Reference), &reference); err != nil {
+			return err
+		}
+		env.Credentials = append(env.Credentials, db.EnvironmentCredential{
+			Name: row.Name, Target: db.EnvironmentCredentialTarget(row.Target), Secret: reference,
 		})
 	}
 	sort.Slice(env.Credentials, func(left, right int) bool { return env.Credentials[left].Name < env.Credentials[right].Name })
@@ -44,13 +66,29 @@ func (d *SqlDb) saveEnvironmentCredentials(env db.Environment, replace bool) err
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(d.PrepareQuery(
-		"delete from project__environment_credential where project_id=? and environment_id=?"),
-		env.ProjectID, env.ID); err != nil {
-		_ = tx.Rollback()
-		return err
+	for _, table := range []string{"project__environment_credential", "project__environment_storage_secret"} {
+		if _, err = tx.Exec(d.PrepareQuery(
+			"delete from "+table+" where project_id=? and environment_id=?"),
+			env.ProjectID, env.ID); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
 	}
 	for _, credential := range env.Credentials {
+		if credential.IsStorageSecret() {
+			reference, encodeErr := json.Marshal(credential.Secret)
+			if encodeErr != nil {
+				_ = tx.Rollback()
+				return encodeErr
+			}
+			if _, err = tx.Exec(d.PrepareQuery(
+				"insert into project__environment_storage_secret (project_id, environment_id, name, target, reference) values (?, ?, ?, ?, ?)"),
+				env.ProjectID, env.ID, credential.Name, string(credential.Target), string(reference)); err != nil {
+				_ = tx.Rollback()
+				return err
+			}
+			continue
+		}
 		if _, err = tx.Exec(d.PrepareQuery(
 			"insert into project__environment_credential (project_id, environment_id, credential_id, name, target) values (?, ?, ?, ?, ?)"),
 			env.ProjectID, env.ID, credential.CredentialID, credential.Name, string(credential.Target)); err != nil {

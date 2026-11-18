@@ -28,6 +28,11 @@ type GlobalSecretStorage struct {
 	// Persisted in global_secret_storage_project.
 	ProjectIDs []int `db:"-" json:"project_ids"`
 
+	// SecretProjects lists the projects that read secrets of the storage
+	// directly, each inside its own scopes. Persisted in
+	// global_secret_storage_secret_project.
+	SecretProjects []GlobalSecretStorageSecretProject `db:"-" json:"secret_projects"`
+
 	// Secret is write-only: the client secret for the database source, or
 	// the environment variable name or file path for those sources.
 	Secret            string                      `db:"-" json:"secret,omitempty"`
@@ -68,6 +73,9 @@ type GlobalSecretStorageRepository interface {
 	// otherwise.
 	UpdateGlobalSecretStorage(storage GlobalSecretStorage, expectedRevision int) (GlobalSecretStorage, error)
 	DeleteGlobalSecretStorage(storageID int) error
+	// GetGlobalSecretStoragesForProjectSecrets returns the storages a project
+	// may read secrets from, each carrying only that project's scopes.
+	GetGlobalSecretStoragesForProjectSecrets(projectID int) ([]GlobalSecretStorage, error)
 	// GetGlobalSecretStorageKey loads the encrypted client secret record.
 	GetGlobalSecretStorageKey(keyID int) (AccessKey, error)
 	DeleteGlobalSecretStorageKey(keyID int) error
@@ -101,4 +109,21 @@ func (s GlobalSecretStorageScope) Admits(reference GlobalCredentialExternalRefer
 		return false
 	}
 	return s.Path == "" || reference.Path == s.Path || strings.HasPrefix(reference.Path, s.Path+"/")
+}
+
+// GlobalSecretStorageSecretProject grants one project direct reads of a
+// global storage's secrets inside Scopes. Each scope must also lie inside one
+// of the storage's own scopes; a secret is read only where both admit it.
+type GlobalSecretStorageSecretProject struct {
+	ProjectID int                        `json:"project_id"`
+	Scopes    []GlobalSecretStorageScope `json:"scopes"`
+}
+
+// ScopeContains reports whether every secret inner admits is also admitted by
+// outer, so a project scope never reaches past the storage's scopes.
+func ScopeContains(outer GlobalSecretStorageScope, inner GlobalSecretStorageScope) bool {
+	if outer.ProjectID != inner.ProjectID || outer.Environment != inner.Environment {
+		return false
+	}
+	return outer.Path == "" || inner.Path == outer.Path || strings.HasPrefix(inner.Path, outer.Path+"/")
 }

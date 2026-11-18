@@ -49,15 +49,64 @@ describe('global secret storages', () => {
     wrapper.vm.form.secret = 'INFISICAL_CLIENT_SECRET';
     saveResponse = () => { throw httpError(409, { error: 'changed by someone else' }); };
 
-    await wrapper.vm.save();
+    let failure;
+    try {
+      await wrapper.vm.save();
+    } catch (error) {
+      failure = error;
+    }
 
     const put = http.requests.find((req) => req.method === 'put');
     expect(put.url).to.equal('/api/global-secret-storages/3');
     expect(put.data.revision).to.equal(2);
     expect(put.data.source_storage_type).to.equal('env');
     expect(put.data.secret).to.equal('INFISICAL_CLIENT_SECRET');
-    expect(wrapper.vm.editorOpen).to.equal(true);
-    expect(wrapper.vm.saveError).to.not.equal(null);
+    expect(failure.response.status, 'the dialog shows the error and stays open').to.equal(409);
+    expect(wrapper.vm.saving).to.equal(false);
+  });
+
+  it('sends the projects that read secrets with scopes of the storage', async () => {
+    const scoped = {
+      ...storage,
+      params: {
+        ...storage.params,
+        secret_scopes: [
+          { project_id: 'infra', environment: 'prod', path: 'apps/web' },
+          { project_id: 'infra', environment: 'prod', path: 'apps/api' },
+        ],
+      },
+      secret_projects: [{ project_id: 7, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/web' }] }],
+    };
+    wrapper = mount(Host, { global });
+    await flush();
+    wrapper.vm.openEditor(scoped);
+
+    expect(wrapper.vm.secretProjects.map((grant) => grant.scopeKeys)).to.deep.equal([['infra|prod|apps/web']]);
+    wrapper.vm.addSecretProject();
+    Object.assign(wrapper.vm.secretProjects[1], { project_id: 8, scopeKeys: ['infra|prod|apps/api'] });
+    await wrapper.vm.save();
+
+    const put = http.requests.find((req) => req.method === 'put');
+    expect(put.data.secret_projects).to.deep.equal([
+      { project_id: 7, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/web' }] },
+      { project_id: 8, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/api' }] },
+    ]);
+  });
+
+  it('refuses to save while a picked scope was not added', async () => {
+    // The open scope editor browses the draft connection; nothing is found.
+    saveResponse = (req) => (req.url.endsWith('/browse') ? [] : req.data);
+    wrapper = mount(Host, { global });
+    await flush();
+    wrapper.vm.openEditor(wrapper.vm.items[0]);
+    wrapper.vm.openScopeEditor();
+
+    let failure;
+    try { await wrapper.vm.save(); } catch (error) { failure = error; }
+
+    expect(failure.message).to.equal('globalSecretStorageScopePending');
+    expect(wrapper.vm.scopePending).to.equal(true);
+    expect(http.requests.some((req) => req.method === 'put')).to.equal(false);
   });
 
   it('does not prefill the client secret when editing', async () => {

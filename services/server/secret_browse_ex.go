@@ -22,6 +22,9 @@ type SecretBrowseService interface {
 	// what lies inside the connection's secret scopes is listed, so people
 	// who may create credentials cannot look past what they may reference.
 	BrowseGlobalStorage(ctx context.Context, storageID int, location pro_interfaces.SecretBrowseLocation, scoped bool) ([]pro_interfaces.SecretBrowseNode, error)
+	// BrowseGlobalStorageWithin lists a global connection inside the given
+	// scopes only, such as the scopes the connection grants one project.
+	BrowseGlobalStorageWithin(ctx context.Context, storageID int, location pro_interfaces.SecretBrowseLocation, scopes []db.GlobalSecretStorageScope) ([]pro_interfaces.SecretBrowseNode, error)
 	TestGlobalDraft(ctx context.Context, draft db.GlobalSecretStorage) (pro_interfaces.SecretBrowseIdentity, error)
 	BrowseGlobalDraft(ctx context.Context, draft db.GlobalSecretStorage, location pro_interfaces.SecretBrowseLocation) ([]pro_interfaces.SecretBrowseNode, error)
 }
@@ -146,6 +149,34 @@ func (s *secretBrowseService) BrowseGlobalStorage(
 			scopes = []db.GlobalSecretStorageScope{}
 		}
 	}
+	return s.browseGlobal(ctx, storage, location, scopes)
+}
+
+func (s *secretBrowseService) BrowseGlobalStorageWithin(
+	ctx context.Context,
+	storageID int,
+	location pro_interfaces.SecretBrowseLocation,
+	scopes []db.GlobalSecretStorageScope,
+) ([]pro_interfaces.SecretBrowseNode, error) {
+	storage, err := s.global.GetGlobalSecretStorage(storageID)
+	if err != nil {
+		return nil, err
+	}
+	if scopes == nil {
+		// nil means unscoped to browseGlobal; a caller with no scopes sees nothing.
+		scopes = []db.GlobalSecretStorageScope{}
+	}
+	return s.browseGlobal(ctx, storage, location, scopes)
+}
+
+// browseGlobal lists one level of a global connection; nil scopes list
+// everything the connection's credential may list.
+func (s *secretBrowseService) browseGlobal(
+	ctx context.Context,
+	storage db.GlobalSecretStorage,
+	location pro_interfaces.SecretBrowseLocation,
+	scopes []db.GlobalSecretStorageScope,
+) ([]pro_interfaces.SecretBrowseNode, error) {
 	switch storage.Type {
 	case db.SecretStorageTypeInfisical:
 		session, err := s.globalInfisical(ctx, storage)

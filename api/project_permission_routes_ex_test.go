@@ -537,6 +537,8 @@ GET /api/project/{project_id}/environment/{environment_id}
 GET /api/project/{project_id}/environment/{environment_id}/refs
 GET /api/project/{project_id}/events
 GET /api/project/{project_id}/events/last
+GET /api/project/{project_id}/global-secret-sources
+GET /api/project/{project_id}/global-secret-sources/{provider_id}/browse
 GET /api/project/{project_id}/granted-credentials
 GET /api/project/{project_id}/hosts
 GET /api/project/{project_id}/hosts/tasks

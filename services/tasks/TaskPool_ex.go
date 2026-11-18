@@ -43,6 +43,13 @@ func (p *TaskPool) SetGlobalCredentialRuntimeResolver(resolver pro_interfaces.Gl
 	p.globalCredentialResolver = resolver
 }
 
+// SetProjectSecretReader installs the reader of secrets that global storages
+// grant to projects directly. Without one, a task that references such a
+// secret is blocked.
+func (p *TaskPool) SetProjectSecretReader(reader ProjectSecretReader) {
+	p.projectSecretReader = reader
+}
+
 // ConfigureCrossProjectWorkflowTaskStore attaches the Enhanced transactional
 // dispatch fence. It is configured during service wiring before the pool is
 // used and is intentionally absent from the Community db.Store interface.

@@ -26,10 +26,35 @@ const MaxEnvironmentCredentials = 64
 // after the grant and the task's actor are authorized again. The reference
 // deliberately outlives a deleted credential, so the task is blocked instead
 // of running without the value.
+//
+// A reference names either a global credential (CredentialID) or one secret
+// of a global secret storage the project may read directly (Secret). The
+// secret reference is value-free as well and is authorized again for each
+// task against the project's current scopes.
 type EnvironmentCredential struct {
-	Name         string                      `json:"name"`
-	Target       EnvironmentCredentialTarget `json:"target"`
-	CredentialID int                         `json:"credential_id"`
+	Name         string                            `json:"name"`
+	Target       EnvironmentCredentialTarget       `json:"target"`
+	CredentialID int                               `json:"credential_id"`
+	Secret       GlobalCredentialExternalReference `json:"secret,omitzero"`
+}
+
+// IsStorageSecret reports whether the reference reads a secret of a global
+// secret storage instead of a global credential.
+func (c EnvironmentCredential) IsStorageSecret() bool {
+	return c.CredentialID == 0 && !c.Secret.IsZero()
+}
+
+// ValidateGlobalStorageSecretReference checks the shape of a direct secret
+// reference: it must name a global secret storage by its stable identity.
+// Whether the project may read it is checked against its scopes.
+func ValidateGlobalStorageSecretReference(reference GlobalCredentialExternalReference) error {
+	if _, ok := ParseGlobalSecretStorageProviderID(reference.ProviderID); !ok {
+		return common_errors.NewValidationError("a secret reference needs a global secret storage")
+	}
+	if err := reference.Validate(); err != nil {
+		return common_errors.NewValidationError("the secret reference is incomplete")
+	}
+	return nil
 }
 
 // IsValidEnvironmentCredentialName reports whether name is usable for target.
@@ -56,8 +81,16 @@ func ValidateEnvironmentCredentials(credentials []EnvironmentCredential) error {
 	}
 	names := make(map[string]struct{}, len(credentials))
 	for _, credential := range credentials {
-		if credential.CredentialID <= 0 {
-			return common_errors.NewValidationError("global credential reference " + credential.Name + " needs a credential")
+		switch {
+		case credential.CredentialID > 0 && !credential.Secret.IsZero():
+			return common_errors.NewValidationError("global credential reference " + credential.Name + " names a credential and a secret; choose one")
+		case credential.CredentialID > 0:
+		case credential.IsStorageSecret():
+			if err := ValidateGlobalStorageSecretReference(credential.Secret); err != nil {
+				return common_errors.NewValidationError("global credential reference " + credential.Name + ": " + err.Error())
+			}
+		default:
+			return common_errors.NewValidationError("global credential reference " + credential.Name + " needs a credential or a secret")
 		}
 		if !IsValidEnvironmentCredentialName(credential.Target, credential.Name) {
 			return common_errors.NewValidationError("global credential reference name " + credential.Name + " is invalid: " +

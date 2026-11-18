@@ -20,6 +20,7 @@ describe('variable group global credential references', () => {
   let http;
   let wrapper;
   let granted;
+  let sources;
   const group = {
     id: 1,
     name: 'Deploy',
@@ -34,10 +35,18 @@ describe('variable group global credential references', () => {
       { credential_id: 5, display_name: 'Consume only', operations: 2 },
       { credential_id: 6, display_name: 'Reference only', operations: 1 },
     ];
+    sources = () => [{
+      provider: 'infisical',
+      provider_id: 'storage-2',
+      name: 'Shared Infisical',
+      source: 'database',
+      scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/web' }],
+    }];
     http = mockAxios();
     http.respond((req) => {
       if (['put', 'post'].includes(req.method)) return req.data;
       if (req.url.includes('/granted-credentials')) return granted();
+      if (req.url.endsWith('/global-secret-sources')) return sources();
       if (req.url.endsWith('/secret_storages')) return [];
       return JSON.parse(JSON.stringify(group));
     });
@@ -65,6 +74,7 @@ describe('variable group global credential references', () => {
     expect(wrapper.vm.credentials).to.deep.equal(group.credentials);
     expect(wrapper.vm.credentialChoices(wrapper.vm.credentials[0])).to.deep.equal([
       { title: 'License server', value: 4 },
+      { title: 'varGroupSecretFromSource', value: 'source:storage-2' },
     ]);
 
     wrapper.vm.addCredential();
@@ -116,6 +126,72 @@ describe('variable group global credential references', () => {
     expect(wrapper.vm.formError).to.equal(null);
     expect(wrapper.vm.grantedCredentials).to.equal(null);
     expect(wrapper.vm.credentials).to.have.length(1);
+  });
+
+  it('reads a secret straight from a global storage the project may use', async () => {
+    wrapper = mount(Host, { props: { projectId: 7, itemId: 1 } });
+    await flush();
+
+    wrapper.vm.addCredential();
+    const row = wrapper.vm.credentials[1];
+    row.name = 'DB_PASSWORD';
+    expect(wrapper.vm.credentialChoices(row)).to.deep.include({
+      title: 'varGroupSecretFromSource', value: 'source:storage-2',
+    });
+
+    wrapper.vm.chooseCredential(row, 'source:storage-2');
+    expect(wrapper.vm.secretPickerDialog).to.equal(true);
+    expect(wrapper.vm.secretPickerForm.provider).to.equal('infisical');
+
+    Object.assign(wrapper.vm.secretPickerForm, {
+      mount: 'infra', environment: 'prod', path: 'apps/billing', field: 'DB_PASSWORD',
+    });
+    let refused;
+    try { await wrapper.vm.useSecret(); } catch (error) { refused = error; }
+    expect(refused, 'a secret outside the project scope is refused in the form').to.not.equal(undefined);
+
+    wrapper.vm.secretPickerForm.path = 'apps/web';
+    await wrapper.vm.useSecret();
+    expect(wrapper.vm.credentialChoiceValue(row)).to.equal('secret');
+    expect(wrapper.vm.credentialBroken(row)).to.equal(false);
+
+    await wrapper.vm.save();
+    const saved = http.requests.find((req) => req.method === 'put');
+    expect(saved.data.credentials[1]).to.deep.equal({
+      name: 'DB_PASSWORD',
+      target: 'env',
+      credential_id: 0,
+      secret: {
+        provider: 'infisical',
+        provider_id: 'storage-2',
+        mount: 'infra',
+        environment: 'prod',
+        path: 'apps/web',
+        version: 0,
+        field: 'DB_PASSWORD',
+      },
+    });
+
+    wrapper.vm.chooseCredential(row, 4);
+    expect(row.secret).to.equal(undefined, 'choosing a credential replaces the secret');
+  });
+
+  it('marks a secret the project may no longer read as broken', async () => {
+    group.credentials = [{
+      name: 'DB_PASSWORD',
+      target: 'env',
+      credential_id: 0,
+      secret: {
+        provider: 'infisical', provider_id: 'storage-9', mount: 'infra', environment: 'prod', path: 'apps/web', version: 0, field: 'DB_PASSWORD',
+      },
+    }];
+    try {
+      wrapper = mount(Host, { props: { projectId: 7, itemId: 1 } });
+      await flush();
+      expect(wrapper.vm.credentialBroken(wrapper.vm.credentials[0])).to.equal(true);
+    } finally {
+      group.credentials = [{ name: 'TF_VAR_license', target: 'env', credential_id: 4 }];
+    }
   });
 
   it('validates names per target', async () => {

@@ -84,6 +84,7 @@ type TaskPool struct {
 	// when a workflow task finishes. nil in tests / before wiring.
 	workflowService           pro_interfaces.WorkflowService
 	globalCredentialResolver  pro_interfaces.GlobalCredentialRuntimeResolver
+	projectSecretReader       ProjectSecretReader
 	executorImageAvailable    func(*db.User) bool
 	taskControlLifecycle      TaskControlLifecycle
 	crossProjectTaskStore     pro_interfaces.CrossProjectWorkflowTaskStore

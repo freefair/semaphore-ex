@@ -234,5 +234,6 @@ func GetEXMigrations() []Migration {
 		{Version: "2.20.18-ex1.3"},
 		{Version: "2.20.18-ex1.4"},
 		{Version: "2.20.18-ex1.5"},
+		{Version: "2.20.18-ex1.6"},
 	}
 }

@@ -133,6 +133,11 @@ symbols:
     implementation: core
     behavior_tests:
     - db/sql/global_secret_storage_ex_test.go::TestGlobalSecretStorageRepository
+  - name: db:AccessKeySourceStorageGlobal
+    signature: db.AccessKeySourceStorageType = "global"
+    implementation: core
+    behavior_tests:
+    - services/server/access_key_serializer_global_ex_test.go::TestKeyStoreKeyReadsASecretTheGlobalStorageGrantsTheProject
   - name: db:AllProjectResourceMutationPermissions
     signature: db.ProjectUserPermission = 33626895538978816
     implementation: core
@@ -2265,7 +2270,7 @@ symbols:
     signature: struct{ID int "db:\"id\" json:\"id\" backup:\"-\""; Name string "db:\"name\" json:\"name\" binding:\"required\""; ProjectID int "db:\"project_id\" json:\"project_id\" backup:\"-\""; Password *string "db:\"password\" json:\"password\""; JSON string "db:\"json\" json:\"json\" binding:\"required\""; ENV *string "db:\"env\" json:\"env\" binding:\"required\""; Secrets []db.EnvironmentSecret "db:\"-\" json:\"secrets,omitempty\" backup:\"-\""; Credentials []db.EnvironmentCredential "db:\"-\" json:\"credentials\" backup:\"-\""; CredentialsSet bool "db:\"-\" json:\"-\" backup:\"-\""; SecretStorageID *int "db:\"secret_storage_id\" json:\"secret_storage_id,omitempty\" backup:\"-\""; SecretStorageKeyPrefix *string "db:\"secret_storage_key_prefix\" json:\"secret_storage_key_prefix,omitempty\""; SecretStorageIDSet bool "db:\"-\" json:\"-\" backup:\"-\""; SecretStorageKeyPrefixSet bool "db:\"-\" json:\"-\" backup:\"-\""; SyncEnabled bool "db:\"-\" json:\"sync_enabled\""; SyncInterval int "db:\"-\" json:\"sync_interval\""; LastSyncedAt *time.Time "db:\"-\" json:\"last_synced_at,omitempty\""; LastSyncFailedAt *time.Time "db:\"-\" json:\"last_sync_failed_at,omitempty\""; SyncPaths []db.SecretSyncPath "db:\"-\" json:\"sync_paths\""}
     implementation: core
   - name: db:EnvironmentCredential
-    signature: struct{Name string "json:\"name\""; Target db.EnvironmentCredentialTarget "json:\"target\""; CredentialID int "json:\"credential_id\""}
+    signature: struct{Name string "json:\"name\""; Target db.EnvironmentCredentialTarget "json:\"target\""; CredentialID int "json:\"credential_id\""; Secret db.GlobalCredentialExternalReference "json:\"secret,omitzero\""}
     implementation: core
     behavior_tests:
     - db/sql/environment_credential_ex_test.go::TestEnvironmentCredentialReferencesRoundTrip
@@ -2807,7 +2812,7 @@ symbols:
     signature: db.ObjectProps
     implementation: core
   - name: db:GlobalSecretStorage
-    signature: struct{ID int "db:\"id\" json:\"id\""; Name string "db:\"name\" json:\"name\""; Type db.SecretStorageType "db:\"type\" json:\"type\""; Params db.MapStringAnyField "db:\"params\" json:\"params\""; CredentialKeyID *int "db:\"credential_key_id\" json:\"-\""; Revision int "db:\"revision\" json:\"revision\""; Created time.Time "db:\"created\" json:\"created\""; Updated time.Time "db:\"updated\" json:\"updated\""; ProjectIDs []int "db:\"-\" json:\"project_ids\""; Secret string "db:\"-\" json:\"secret,omitempty\""; SourceStorageType *db.AccessKeySourceStorageType "db:\"-\" json:\"source_storage_type,omitempty\""}
+    signature: struct{ID int "db:\"id\" json:\"id\""; Name string "db:\"name\" json:\"name\""; Type db.SecretStorageType "db:\"type\" json:\"type\""; Params db.MapStringAnyField "db:\"params\" json:\"params\""; CredentialKeyID *int "db:\"credential_key_id\" json:\"-\""; Revision int "db:\"revision\" json:\"revision\""; Created time.Time "db:\"created\" json:\"created\""; Updated time.Time "db:\"updated\" json:\"updated\""; ProjectIDs []int "db:\"-\" json:\"project_ids\""; SecretProjects []db.GlobalSecretStorageSecretProject "db:\"-\" json:\"secret_projects\""; Secret string "db:\"-\" json:\"secret,omitempty\""; SourceStorageType *db.AccessKeySourceStorageType "db:\"-\" json:\"source_storage_type,omitempty\""}
     implementation: core
     behavior_tests:
     - db/sql/global_secret_storage_ex_test.go::TestGlobalSecretStorageRepository
@@ -2818,7 +2823,7 @@ symbols:
     behavior_tests:
     - db/sql/global_secret_storage_ex_test.go::TestGlobalSecretStorageProviderID
   - name: db:GlobalSecretStorageRepository
-    signature: interface{CreateGlobalSecretStorage(storage db.GlobalSecretStorage) (db.GlobalSecretStorage, error); DeleteGlobalSecretStorage(storageID int) error; DeleteGlobalSecretStorageKey(keyID int) error; GetGlobalSecretStorage(storageID int) (db.GlobalSecretStorage, error); GetGlobalSecretStorageKey(keyID int) (db.AccessKey, error); GetGlobalSecretStorages() ([]db.GlobalSecretStorage, error); GetGlobalSecretStoragesForProject(projectID int) ([]db.GlobalSecretStorage, error); UpdateGlobalSecretStorage(storage db.GlobalSecretStorage, expectedRevision int) (db.GlobalSecretStorage, error)}
+    signature: interface{CreateGlobalSecretStorage(storage db.GlobalSecretStorage) (db.GlobalSecretStorage, error); DeleteGlobalSecretStorage(storageID int) error; DeleteGlobalSecretStorageKey(keyID int) error; GetGlobalSecretStorage(storageID int) (db.GlobalSecretStorage, error); GetGlobalSecretStorageKey(keyID int) (db.AccessKey, error); GetGlobalSecretStorages() ([]db.GlobalSecretStorage, error); GetGlobalSecretStoragesForProject(projectID int) ([]db.GlobalSecretStorage, error); GetGlobalSecretStoragesForProjectSecrets(projectID int) ([]db.GlobalSecretStorage, error); UpdateGlobalSecretStorage(storage db.GlobalSecretStorage, expectedRevision int) (db.GlobalSecretStorage, error)}
     implementation: core
     behavior_tests:
     - db/sql/global_secret_storage_ex_test.go::TestGlobalSecretStorageRepository
@@ -2829,6 +2834,12 @@ symbols:
     behavior_tests:
     - services/server/global_secret_storage_ex_test.go::TestGlobalInfisicalSecretSourceReadsOnlyInsideItsScopes
     - services/server/global_secret_storage_ex_test.go::TestGlobalSecretStorageServiceValidatesScopesAndRunnerTrust
+  - name: db:GlobalSecretStorageSecretProject
+    signature: struct{ProjectID int "json:\"project_id\""; Scopes []db.GlobalSecretStorageScope "json:\"scopes\""}
+    implementation: core
+    behavior_tests:
+    - db/sql/global_secret_storage_ex_test.go::TestGlobalSecretStorageSecretProjects
+    - services/server/global_storage_project_secrets_ex_test.go::TestGlobalSecretStorageServiceValidatesProjectScopes
   - name: db:HashWorkflowTriggerCredential
     signature: func(credential string) string
     implementation: core
@@ -4925,6 +4936,11 @@ symbols:
   - name: db:ScheduleWithTpl
     signature: struct{db.Schedule; TemplateName string "db:\"tpl_name\" json:\"tpl_name\""}
     implementation: core
+  - name: db:ScopeContains
+    signature: func(outer db.GlobalSecretStorageScope, inner db.GlobalSecretStorageScope) bool
+    implementation: core
+    behavior_tests:
+    - services/server/global_storage_project_secrets_ex_test.go::TestGlobalSecretStorageServiceValidatesProjectScopes
   - name: db:SecretStorage
     signature: >-
       struct{ID int "db:\"id\" json:\"id\" backup:\"-\""; ProjectID int "db:\"project_id\" json:\"project_id\" backup:\"-\""; Name string
@@ -5893,6 +5909,11 @@ symbols:
   - name: db:ValidateGlobalRole
     signature: func(role db.Role) error
     implementation: core
+  - name: db:ValidateGlobalStorageSecretReference
+    signature: func(reference db.GlobalCredentialExternalReference) error
+    implementation: core
+    behavior_tests:
+    - db/sql/environment_credential_ex_test.go::TestValidateEnvironmentCredentials
   - name: db:ValidateHostConfig
     signature: func(store db.Store, hostConfig *db.HostConfig) error
     implementation: core

@@ -102,3 +102,15 @@ func globalCredentialExternalAdapter(store db.Store, encryption server.AccessKey
 	repo, _ := store.(db.GlobalSecretStorageRepository)
 	return server.NewGlobalCredentialProviderRouter(proServer.NewGlobalCredentialExternalAdapter(util.Config), repo, encryption, proServer.NewGlobalKVStore())
 }
+
+// projectSecretReader reads the secrets global storages grant to projects
+// directly. A store without global storages leaves it unset, which blocks a
+// task that references such a secret.
+func projectSecretReader(store db.Store, encryption server.AccessKeyEncryptionService) server.ProjectSecretSourceService {
+	repo, ok := store.(db.GlobalSecretStorageRepository)
+	if !ok {
+		return nil
+	}
+	reader := server.NewGlobalCredentialProviderRouter(nil, repo, encryption, proServer.NewGlobalKVStore())
+	return server.NewProjectSecretSourceService(repo, nil, reader)
+}

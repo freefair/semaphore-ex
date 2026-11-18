@@ -59,6 +59,10 @@ func registerGlobalSecretStorages(
 		NewGlobalSecretStorageController(server.NewGlobalSecretStorageService(repo, accessKeyService, proServer.NewGlobalKVStore())),
 		NewSecretBrowseController(browse),
 		auditFacade, delegatedProjectRolesSnapshot)
+	// Listing and browsing read no value, so no secret reader is needed here.
+	registerProjectSecretSourceRoutes(authenticatedAPI,
+		NewProjectSecretSourceController(server.NewProjectSecretSourceService(repo, browse, nil)),
+		auditFacade, delegatedProjectRolesSnapshot)
 }
 
 func registerGlobalSecretStorageRoutes(

@@ -130,3 +130,53 @@ func TestInfisicalGlobalCredentialReferenceValidation(t *testing.T) {
 	assert.Equal(t, "/apps/web", db.GlobalCredentialExternalReference{Path: "apps/web"}.InfisicalSecretPath())
 	assert.Equal(t, "/", db.GlobalCredentialExternalReference{}.InfisicalSecretPath())
 }
+
+func TestGlobalSecretStorageSecretProjects(t *testing.T) {
+	store := InitConfigCreateTestStore()
+	t.Cleanup(store.Close)
+	web, err := store.CreateProject(db.Project{Name: "web"})
+	require.NoError(t, err)
+	api, err := store.CreateProject(db.Project{Name: "api"})
+	require.NoError(t, err)
+	prodWeb := db.GlobalSecretStorageScope{ProjectID: "infra", Environment: "prod", Path: "apps/web"}
+	prodAPI := db.GlobalSecretStorageScope{ProjectID: "infra", Environment: "prod", Path: "apps/api"}
+	staging := db.GlobalSecretStorageScope{ProjectID: "infra", Environment: "staging"}
+
+	created, err := store.CreateGlobalSecretStorage(db.GlobalSecretStorage{
+		Name: "Shared", Type: db.SecretStorageTypeInfisical, Params: db.MapStringAnyField{},
+		SecretProjects: []db.GlobalSecretStorageSecretProject{
+			{ProjectID: web.ID, Scopes: []db.GlobalSecretStorageScope{prodWeb, staging}},
+			{ProjectID: api.ID, Scopes: []db.GlobalSecretStorageScope{prodAPI}},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []db.GlobalSecretStorageSecretProject{
+		{ProjectID: web.ID, Scopes: []db.GlobalSecretStorageScope{prodWeb, staging}},
+		{ProjectID: api.ID, Scopes: []db.GlobalSecretStorageScope{prodAPI}},
+	}, created.SecretProjects)
+
+	forWeb, err := store.GetGlobalSecretStoragesForProjectSecrets(web.ID)
+	require.NoError(t, err)
+	require.Len(t, forWeb, 1)
+	assert.Equal(t, []db.GlobalSecretStorageSecretProject{
+		{ProjectID: web.ID, Scopes: []db.GlobalSecretStorageScope{prodWeb, staging}},
+	}, forWeb[0].SecretProjects, "a project sees only its own scopes")
+
+	changed := created
+	changed.SecretProjects = []db.GlobalSecretStorageSecretProject{{ProjectID: api.ID, Scopes: []db.GlobalSecretStorageScope{prodAPI}}}
+	_, err = store.UpdateGlobalSecretStorage(changed, created.Revision)
+	require.NoError(t, err)
+	forWeb, err = store.GetGlobalSecretStoragesForProjectSecrets(web.ID)
+	require.NoError(t, err)
+	assert.Empty(t, forWeb, "removing a project ends its reads")
+
+	invalid := created
+	invalid.SecretProjects = []db.GlobalSecretStorageSecretProject{{ProjectID: web.ID}}
+	_, err = store.UpdateGlobalSecretStorage(invalid, created.Revision+1)
+	assert.ErrorIs(t, err, db.ErrInvalidOperation, "a grant without scopes is refused")
+
+	require.NoError(t, store.DeleteGlobalSecretStorage(created.ID))
+	forAPI, err := store.GetGlobalSecretStoragesForProjectSecrets(api.ID)
+	require.NoError(t, err)
+	assert.Empty(t, forAPI)
+}

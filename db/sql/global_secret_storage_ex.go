@@ -75,6 +75,8 @@ func (d *SqlDb) CreateGlobalSecretStorage(storage db.GlobalSecretStorage) (db.Gl
 	if err == nil {
 		if err = d.replaceGlobalSecretStorageProjectsTx(tx, insertID, storage.ProjectIDs); err != nil {
 			_ = tx.Rollback()
+		} else if err = d.replaceGlobalSecretStorageSecretProjectsTx(tx, insertID, storage.SecretProjects); err != nil {
+			_ = tx.Rollback()
 		} else {
 			err = tx.Commit()
 		}
@@ -96,6 +98,9 @@ func (d *SqlDb) readCommittedGlobalSecretStorage(written db.GlobalSecretStorage)
 	}
 	written.Secret = ""
 	written.ProjectIDs = normalizedGlobalSecretStorageProjects(written.ProjectIDs)
+	if written.SecretProjects == nil {
+		written.SecretProjects = []db.GlobalSecretStorageSecretProject{}
+	}
 	return written
 }
 
@@ -127,6 +132,10 @@ func (d *SqlDb) UpdateGlobalSecretStorage(storage db.GlobalSecretStorage, expect
 		return db.GlobalSecretStorage{}, err
 	}
 	if err = d.replaceGlobalSecretStorageProjectsTx(tx, storage.ID, storage.ProjectIDs); err != nil {
+		_ = tx.Rollback()
+		return db.GlobalSecretStorage{}, err
+	}
+	if err = d.replaceGlobalSecretStorageSecretProjectsTx(tx, storage.ID, storage.SecretProjects); err != nil {
 		_ = tx.Rollback()
 		return db.GlobalSecretStorage{}, err
 	}
@@ -172,7 +181,79 @@ func (d *SqlDb) fillGlobalSecretStorageProjects(storage *db.GlobalSecretStorage)
 	for _, row := range rows {
 		storage.ProjectIDs = append(storage.ProjectIDs, row.ProjectID)
 	}
+	secretProjects, err := d.globalSecretStorageSecretProjects(storage.ID, 0)
+	storage.SecretProjects = secretProjects
+	return err
+}
+
+type globalSecretStorageSecretProjectRow struct {
+	ProjectID   int    `db:"project_id"`
+	Project     string `db:"scope_project"`
+	Environment string `db:"scope_environment"`
+	Path        string `db:"scope_path"`
+}
+
+// globalSecretStorageSecretProjects groups the scope rows of a storage by
+// project, in project order; projectID > 0 keeps only that project.
+func (d *SqlDb) globalSecretStorageSecretProjects(storageID int, projectID int) ([]db.GlobalSecretStorageSecretProject, error) {
+	query := "select project_id, scope_project, scope_environment, scope_path from global_secret_storage_secret_project where storage_id=?"
+	args := []any{storageID}
+	if projectID > 0 {
+		query += " and project_id=?"
+		args = append(args, projectID)
+	}
+	var rows []globalSecretStorageSecretProjectRow
+	if _, err := d.selectAll(&rows, query+" order by project_id, id", args...); err != nil {
+		return nil, err
+	}
+	projects := make([]db.GlobalSecretStorageSecretProject, 0)
+	for _, row := range rows {
+		scope := db.GlobalSecretStorageScope{ProjectID: row.Project, Environment: row.Environment, Path: row.Path}
+		if len(projects) == 0 || projects[len(projects)-1].ProjectID != row.ProjectID {
+			projects = append(projects, db.GlobalSecretStorageSecretProject{ProjectID: row.ProjectID})
+		}
+		last := &projects[len(projects)-1]
+		last.Scopes = append(last.Scopes, scope)
+	}
+	return projects, nil
+}
+
+func (d *SqlDb) replaceGlobalSecretStorageSecretProjectsTx(tx gorp.SqlExecutor, storageID int, projects []db.GlobalSecretStorageSecretProject) error {
+	if _, err := tx.Exec(d.PrepareQuery("delete from global_secret_storage_secret_project where storage_id=?"), storageID); err != nil {
+		return err
+	}
+	for _, project := range projects {
+		if project.ProjectID <= 0 || len(project.Scopes) == 0 {
+			return db.ErrInvalidOperation
+		}
+		for _, scope := range project.Scopes {
+			if _, err := tx.Exec(d.PrepareQuery(
+				"insert into global_secret_storage_secret_project (storage_id, project_id, scope_project, scope_environment, scope_path) values (?, ?, ?, ?, ?)"),
+				storageID, project.ProjectID, scope.ProjectID, scope.Environment, scope.Path); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
+}
+
+// GetGlobalSecretStoragesForProjectSecrets returns the storages that grant
+// the project direct secret reads, each with only that project's scopes.
+func (d *SqlDb) GetGlobalSecretStoragesForProjectSecrets(projectID int) ([]db.GlobalSecretStorage, error) {
+	storages := make([]db.GlobalSecretStorage, 0)
+	if _, err := d.selectAll(&storages,
+		"select s.* from global_secret_storage s where exists (select 1 from global_secret_storage_secret_project p "+
+			"where p.storage_id = s.id and p.project_id=?) order by s.name, s.id", projectID); err != nil {
+		return nil, err
+	}
+	for i := range storages {
+		projects, err := d.globalSecretStorageSecretProjects(storages[i].ID, projectID)
+		if err != nil {
+			return nil, err
+		}
+		storages[i].SecretProjects = projects
+	}
+	return storages, nil
 }
 
 func (d *SqlDb) replaceGlobalSecretStorageProjectsTx(tx gorp.SqlExecutor, storageID int, projectIDs []int) error {

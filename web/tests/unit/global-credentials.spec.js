@@ -280,7 +280,11 @@ describe('Global credential administration', () => {
     const calls = [];
     axios.get = async (url) => {
       calls.push(url);
-      return { data: { credential_id: 9, usage_count: 1, project_count: 1, active_grant_count: 2 } };
+      return {
+        data: {
+          credential_id: 9, usage_count: 1, project_count: 1, active_grant_count: 2,
+        },
+      };
     };
     const context = {
       canGrant: false,

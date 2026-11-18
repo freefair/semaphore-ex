@@ -645,23 +645,39 @@
                 </td>
 
                 <td class="pa-1 EnvCredentialChoice">
-                  <v-select
-                    variant="solo-inverted"
-                    flat
-                    density="comfortable"
-                    hide-details="auto"
-                    v-model="props.item.credential_id"
-                    :items="credentialChoices(props.item)"
-                    item-title="title"
-                    item-value="value"
-                    :placeholder="$t('varGroupGlobalCredential')"
-                    :rules="[(v) => !!v || $t('varGroupGlobalCredentialRequired')]"
-                    :error-messages="credentialBroken(props.item)
-                      ? [$t('varGroupGlobalCredentialBroken')] : []"
-                    class="EnvField"
-                    :disabled="grantedCredentials == null"
-                    data-testid="varGroup-globalCredentialSelect"
-                  ></v-select>
+                  <div class="d-flex align-center">
+                    <v-select
+                      variant="solo-inverted"
+                      flat
+                      density="comfortable"
+                      hide-details="auto"
+                      :model-value="credentialChoiceValue(props.item)"
+                      :items="credentialChoices(props.item)"
+                      item-title="title"
+                      item-value="value"
+                      :placeholder="$t('varGroupGlobalCredential')"
+                      :rules="[() => credentialChoiceValue(props.item) != null
+                        || $t('varGroupGlobalCredentialRequired')]"
+                      :error-messages="credentialBroken(props.item)
+                        ? [$t('varGroupGlobalCredentialBroken')] : []"
+                      class="EnvField"
+                      :disabled="grantedCredentials == null"
+                      data-testid="varGroup-globalCredentialSelect"
+                      @update:model-value="chooseCredential(props.item, $event)"
+                    ></v-select>
+                    <v-btn
+                      v-if="props.item.secret && grantedCredentials != null"
+                      icon
+                      variant="text"
+                      size="small"
+                      class="ml-1"
+                      :aria-label="$t('varGroupSecretChange')"
+                      data-testid="varGroup-globalSecretChange"
+                      @click="openSecretPicker(props.item, props.item.secret.provider_id)"
+                    >
+                      <v-icon>mdi-pencil</v-icon>
+                    </v-btn>
+                  </div>
                 </td>
 
                 <td class="EnvCredentialRemove">
@@ -677,6 +693,31 @@
             </template>
           </v-data-table>
         </div>
+
+        <EditDialog
+          v-model="secretPickerDialog"
+          test-id="varGroupSecretPicker"
+          :title="$t('varGroupSecretPickerTitle')"
+          :save-button-text="$t('varGroupSecretUse')"
+          :max-width="620"
+        >
+          <template v-slot:form="{ onSave, onError, needSave, needReset }">
+            <DialogForm
+              :need-save="needSave"
+              :need-reset="needReset"
+              :submit="useSecret"
+              @save="onSave"
+              @error="onError"
+            >
+              <GlobalCredentialReferenceFields
+                v-if="secretPickerForm"
+                v-model:form="secretPickerForm"
+                :providers="secretSources || []"
+                :loader-for="secretSourceLoader"
+              />
+            </DialogForm>
+          </template>
+        </EditDialog>
       </v-window-item>
     </v-window>
   </v-form>
@@ -877,6 +918,12 @@ import codeEditorExtensions from '@/lib/codeEditor';
 import { getErrorMessage } from '@/lib/error';
 import RichEditor from '@/components/RichEditor.vue';
 import SecretStorageSyncOptionsForm from '@/components/SecretStorageSyncOptionsForm.vue';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
+import GlobalCredentialReferenceFields, {
+  referenceInScope, referencePayload, referenceValid,
+} from '@/components/enhanced/GlobalCredentialReferenceFields.vue';
+import { projectSourceLoader } from '@/lib/enhanced/secret-browse';
 
 // The editor as CodeMirror 5 drew it in Vuetify 2 (`codemirror.css`): black text on white in the
 // line height of the card text (22 px, not 1.4), lines padded 4 px, a 30 px gutter of #f7f7f7 with
@@ -914,6 +961,9 @@ export default {
     RichEditor,
     CodeMirror,
     SecretStorageSyncOptionsForm,
+    EditDialog,
+    DialogForm,
+    GlobalCredentialReferenceFields,
   },
 
   computed: {
@@ -1097,6 +1147,11 @@ export default {
       env: [],
       secrets: [],
       credentials: [],
+      // Global storages that grant the project direct secret reads.
+      secretSources: null,
+      secretPickerDialog: false,
+      secretPickerRow: null,
+      secretPickerForm: null,
       // Granted global credentials of the project; null when the role may not list them.
       grantedCredentials: [],
       grantedCredentialsError: null,
@@ -1330,7 +1385,12 @@ export default {
 
       this.item.env = JSON.stringify(env);
       this.item.secrets = secrets;
-      this.item.credentials = (this.credentials || []).map((c) => ({
+      this.item.credentials = (this.credentials || []).map((c) => (c.secret ? {
+        name: c.name,
+        target: c.target,
+        credential_id: 0,
+        secret: c.secret,
+      } : {
         name: c.name,
         target: c.target,
         credential_id: c.credential_id,
@@ -1391,7 +1451,7 @@ export default {
       }));
 
       this.credentials = (this.item?.credentials || []).map((x) => ({ ...x }));
-      await this.loadGrantedCredentials();
+      await Promise.all([this.loadGrantedCredentials(), this.loadSecretSources()]);
 
       // Object.keys(env).forEach((x) => {
       //   const index = PREDEFINED_ENV_VARS.findIndex((v) => v.name === x);
@@ -1437,6 +1497,8 @@ export default {
       this.credentials = this.credentials.filter((c) => c !== credential);
     },
 
+    // Granted credentials, then one entry per global storage that grants the
+    // project direct reads; choosing a storage opens its secret picker.
     credentialChoices(row) {
       const choices = (this.grantedCredentials || []).map((credential) => ({
         title: credential.display_name,
@@ -1449,13 +1511,97 @@ export default {
           value: row.credential_id,
         });
       }
+      if (row.secret) {
+        choices.push({ title: this.secretLabel(row.secret), value: 'secret' });
+      }
+      (this.secretSources || []).forEach((source) => {
+        choices.push({
+          title: this.$t('varGroupSecretFromSource', { name: source.name }),
+          value: `source:${source.provider_id}`,
+        });
+      });
       return choices;
+    },
+
+    credentialChoiceValue(row) {
+      if (row.secret) return 'secret';
+      return row.credential_id || null;
+    },
+
+    chooseCredential(row, value) {
+      if (typeof value === 'string' && value.startsWith('source:')) {
+        this.openSecretPicker(row, value.slice('source:'.length));
+        return;
+      }
+      if (value === 'secret') return;
+      // eslint-disable-next-line no-param-reassign
+      row.credential_id = value;
+      // eslint-disable-next-line no-param-reassign
+      delete row.secret;
+    },
+
+    async loadSecretSources() {
+      try {
+        const response = await axios.get(`/api/project/${this.projectId}/global-secret-sources`);
+        this.secretSources = Array.isArray(response.data) ? response.data : [];
+      } catch (error) {
+        // Without the permission the list stays empty; existing references
+        // remain visible.
+        this.secretSources = [];
+      }
+    },
+
+    secretSourceLoader(providerId) {
+      return projectSourceLoader(this.projectId, providerId);
+    },
+
+    secretLabel(secret) {
+      const source = (this.secretSources || []).find((s) => s.provider_id === secret.provider_id);
+      const where = [secret.mount, secret.environment, secret.path, secret.field].filter((x) => x).join(' / ');
+      return `${source ? source.name : this.$t('varGroupSecretUnknownSource')}: ${where}`;
+    },
+
+    openSecretPicker(row, providerId) {
+      const source = (this.secretSources || []).find((s) => s.provider_id === providerId);
+      const current = row.secret && row.secret.provider_id === providerId ? row.secret : null;
+      this.secretPickerRow = row;
+      this.secretPickerForm = {
+        provider: source ? source.provider : (current && current.provider) || 'infisical',
+        providerId,
+        mount: current ? current.mount : '',
+        environment: current ? (current.environment || '') : '',
+        path: current ? current.path : '',
+        version: current ? current.version : 0,
+        field: current ? current.field : '',
+      };
+      this.secretPickerDialog = true;
+    },
+
+    async useSecret() {
+      const source = (this.secretSources || []).find(
+        (s) => s.provider_id === this.secretPickerForm.providerId,
+      );
+      if (!referenceValid(this.secretPickerForm, source && source.scopes)) {
+        throw new Error(this.$t('gcReferenceIncomplete'));
+      }
+      this.secretPickerRow.secret = referencePayload(this.secretPickerForm);
+      this.secretPickerRow.credential_id = 0;
     },
 
     // A reference whose credential was deleted or is no longer granted stays in
     // the group so it can be bound again; a task using the group is blocked.
     credentialBroken(row) {
-      return this.grantedCredentials != null && row.credential_id != null
+      if (row.secret) {
+        const source = (this.secretSources || [])
+          .find((s) => s.provider_id === row.secret.provider_id);
+        return this.secretSources != null
+          && (!source || !referenceInScope({
+            mount: row.secret.mount,
+            environment: row.secret.environment || '',
+            path: row.secret.path,
+          }, source.scopes));
+      }
+      return this.grantedCredentials != null && row.credential_id != null && row.credential_id !== 0
         && !this.grantedCredentials.some((c) => c.credential_id === row.credential_id);
     },
 

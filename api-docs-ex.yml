@@ -2051,6 +2051,40 @@ definitions:
         description: Projects whose tasks use the storage's SSH routes.
         items:
           type: integer
+      secret_projects:
+        type: array
+        description: Projects that read the storage's secrets directly, each inside its own scopes. Every project scope
+          lies inside one of the storage's secret_scopes.
+        items:
+          $ref: ./api-docs.yml#/definitions/GlobalSecretStorageSecretProject
+  GlobalSecretStorageSecretProject:
+    type: object
+    required:
+    - project_id
+    - scopes
+    properties:
+      project_id:
+        type: integer
+        minimum: 1
+      scopes:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required:
+          - project_id
+          - environment
+          - path
+          properties:
+            project_id:
+              type: string
+              description: Infisical project ID, or the KV v2 mount of a Vault/OpenBao connection
+            environment:
+              type: string
+              description: Infisical environment slug; empty for Vault/OpenBao
+            path:
+              type: string
+              description: Folder below the environment or mount; empty for all of it
   GlobalSecretStorageInput:
     type: object
     required:
@@ -2074,6 +2108,11 @@ definitions:
         type: array
         items:
           type: integer
+      secret_projects:
+        type: array
+        description: Replaces the projects that read secrets directly; omit or send an empty list for none.
+        items:
+          $ref: ./api-docs.yml#/definitions/GlobalSecretStorageSecretProject
       secret:
         type: string
         format: password
@@ -2346,7 +2385,9 @@ definitions:
           minimum: 1
   EnvironmentCredential:
     type: object
-    description: Value-free reference from a Variable Group to a global credential granted to the project. The value is resolved for each task at dispatch.
+    description: Value-free reference from a Variable Group to a global credential granted to the project, or to one
+      secret of a global secret storage that grants the project direct reads (credential_id 0 and secret set). The value
+      is resolved for each task at dispatch.
     required:
     - name
     - target
@@ -2364,7 +2405,10 @@ definitions:
         - env
       credential_id:
         type: integer
-        minimum: 1
+        minimum: 0
+        description: The global credential; 0 when secret names a storage secret.
+      secret:
+        $ref: ./api-docs.yml#/definitions/GlobalCredentialExternalReference
   GlobalCredentialGrant:
     type: object
     required:
@@ -2989,6 +3033,77 @@ paths:
           description: Not a database connection, invalid location or refused listing
           schema:
             $ref: '#/definitions/SecretBrowseError'
+        502:
+          description: The store could not be reached
+          schema:
+            $ref: '#/definitions/SecretBrowseError'
+  /project/{project_id}/global-secret-sources:
+    parameters:
+    - $ref: ./api-docs.yml#/parameters/project_id
+    get:
+      tags:
+      - project
+      summary: List the global secret storages that grant the project direct secret reads
+      description: Requires project.credentials.granted.list and project.credentials.consume. Each entry carries the
+        project's own scopes, never values or connection settings.
+      responses:
+        200:
+          description: Value-free sources
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/GlobalCredentialProvider'
+        403:
+          description: Missing permission
+  /project/{project_id}/global-secret-sources/{provider_id}/browse:
+    parameters:
+    - $ref: ./api-docs.yml#/parameters/project_id
+    - name: provider_id
+      in: path
+      type: string
+      required: true
+      x-example: storage-1
+    - name: project
+      in: query
+      type: string
+      description: Infisical project ID
+    - name: environment
+      in: query
+      type: string
+      description: Infisical environment slug
+    - name: mount
+      in: query
+      type: string
+      description: Vault/OpenBao KV v2 mount
+    - name: path
+      in: query
+      type: string
+      description: Folder below the project environment or mount
+    - name: secret
+      in: query
+      type: string
+      description: Vault/OpenBao secret whose field names to list
+    get:
+      tags:
+      - project
+      summary: List one level of a global secret storage inside the project's scopes
+      description: Requires project.credentials.granted.list and project.credentials.consume. Names and identifiers,
+        never values.
+      responses:
+        200:
+          description: Entries
+          schema:
+            type: array
+            items:
+              $ref: '#/definitions/SecretBrowseNode'
+        400:
+          description: Invalid location or refused listing
+          schema:
+            $ref: '#/definitions/SecretBrowseError'
+        403:
+          description: Missing permission
+        404:
+          description: The storage grants the project no secrets
         502:
           description: The store could not be reached
           schema:

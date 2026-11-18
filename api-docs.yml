@@ -2522,6 +2522,8 @@ definitions:
     $ref: './api-docs-ex.yml#/definitions/GlobalSecretStorageInput'
   GlobalCredentialProvider:
     $ref: './api-docs-ex.yml#/definitions/GlobalCredentialProvider'
+  GlobalSecretStorageSecretProject:
+    $ref: './api-docs-ex.yml#/definitions/GlobalSecretStorageSecretProject'
   GlobalCredentialSummary:
     $ref: "./api-docs-ex.yml#/definitions/GlobalCredentialSummary"
   GlobalCredentialDetail:

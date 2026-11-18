@@ -14,6 +14,14 @@ export function providerLoader(providerId) {
     .then((response) => response.data);
 }
 
+// projectSourceLoader browses a global storage inside the scopes it grants
+// the project.
+export function projectSourceLoader(projectId, providerId) {
+  return (location) => axios
+    .get(`/api/project/${projectId}/global-secret-sources/${encodeURIComponent(providerId)}/browse`, { params: clean(location) })
+    .then((response) => response.data);
+}
+
 export function draftLoader(draft) {
   return (location) => axios
     .post('/api/global-secret-storage-drafts/browse', { storage: draft(), location: clean(location) })

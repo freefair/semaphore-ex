@@ -78,10 +78,10 @@
         </v-alert>
 
         <v-autocomplete
-          v-if="supportStorages && sourceStorageType === 'vault'"
-          v-model="item.source_storage_id"
+          v-if="supportStorages && ['vault', 'global'].includes(sourceStorageType)"
+          v-model="storageChoice"
           :label="$t('Storage')"
-          :items="runtimeSecretStorages"
+          :items="storageChoices"
           item-value="id"
           item-title="name"
           :disabled="formSaving || !canEditSecrets || isSynced || !runtimeCanWrite"
@@ -205,6 +205,19 @@
             density="compact"
           />
         </RuntimeKeyReferenceFields>
+
+        <template v-if="sourceStorageType === 'global' && globalForm">
+          <GlobalCredentialReferenceFields
+            v-model:form="globalForm"
+            :providers="globalSources"
+            :loader-for="globalSourceLoader"
+          />
+          <v-input
+            :model-value="item.source_storage_key"
+            :rules="[() => globalReferenceComplete || $t('gcReferenceIncomplete')]"
+            data-testid="key-globalReference"
+          />
+        </template>
 
         <v-alert
           v-if="sourceStorageType === 'vault' && runtimeDecision
@@ -422,7 +435,11 @@
 import enhancedWatch from '@/lib/enhanced/key-form-state';
 
 import SecretLocationPicker from '@/components/enhanced/SecretLocationPicker.vue';
-import { projectStorageLoader } from '@/lib/enhanced/secret-browse';
+import axios from 'axios';
+import { projectSourceLoader, projectStorageLoader } from '@/lib/enhanced/secret-browse';
+import GlobalCredentialReferenceFields, {
+  referencePayload, referenceValid,
+} from '@/components/enhanced/GlobalCredentialReferenceFields.vue';
 import RuntimeKeyReferenceFields from '@/components/enhanced/RuntimeKeyReferenceFields.vue';
 import GeneratedSSHKeyControls from '@/components/enhanced/GeneratedSSHKeyControls.vue';
 import { enhancedComputed, enhancedMethods } from '@/lib/enhanced/key-form';
@@ -436,6 +453,7 @@ export default {
     SecretLocationPicker,
     RuntimeKeyReferenceFields,
     GeneratedSSHKeyControls,
+    GlobalCredentialReferenceFields,
   },
 
   props: {
@@ -468,6 +486,10 @@ export default {
         },
       ],
       secretStorages: null,
+      // Global storages that grant the project direct secret reads.
+      globalSources: [],
+      // The picked secret of a global storage while the key reads one.
+      globalForm: null,
       isSynced: false,
       generateSSHKey: false,
       generatedSSHKeyAlgorithm: 'ed25519',
@@ -539,11 +561,52 @@ export default {
       return this.item?.source_storage_type;
     },
 
+    // Project storages and the global storages that grant this project
+    // secrets share one list; a global one is chosen by its provider identity.
+    storageChoices() {
+      return [
+        ...this.runtimeSecretStorages,
+        ...this.globalSources.map((source) => ({
+          id: `global:${source.provider_id}`,
+          name: this.$t('keyGlobalStorage', { name: source.name }),
+        })),
+      ];
+    },
+
+    storageChoice: {
+      get() {
+        if (this.sourceStorageType === 'global') {
+          return this.globalForm ? `global:${this.globalForm.providerId}` : null;
+        }
+        return this.item.source_storage_id;
+      },
+      set(value) {
+        if (typeof value === 'string' && value.startsWith('global:')) {
+          this.selectGlobalSource(value.slice('global:'.length));
+          return;
+        }
+        this.globalForm = null;
+        this.item = {
+          ...this.item,
+          source_storage_type: 'vault',
+          source_storage_id: value,
+          source_storage_key: undefined,
+        };
+      },
+    },
+
+    globalReferenceComplete() {
+      if (!this.globalForm) return false;
+      const source = this.globalSources.find((s) => s.provider_id === this.globalForm.providerId);
+      return referenceValid(this.globalForm, source && source.scopes);
+    },
+
     sourceStorageTypeIndex: {
       get() {
         return (
           {
             vault: 1,
+            global: 1,
             env: 2,
             file: 3,
           }[this.item.source_storage_type] || 0
@@ -570,7 +633,7 @@ export default {
         return false;
       }
 
-      if (['env', 'file'].includes(this.sourceStorageType)) {
+      if (['env', 'file', 'global'].includes(this.sourceStorageType)) {
         return true;
       }
 
@@ -590,10 +653,22 @@ export default {
 
   watch: {
     ...enhancedWatch,
+
+    globalForm: {
+      deep: true,
+      handler(form) {
+        if (form && this.sourceStorageType === 'global') {
+          this.item.source_storage_key = JSON.stringify(referencePayload(form));
+        }
+      },
+    },
   },
 
   async created() {
-    [this.secretStorages] = await Promise.all([this.loadProjectResources('secret_storages')]);
+    [this.secretStorages] = await Promise.all([
+      this.loadProjectResources('secret_storages'),
+      this.loadGlobalSources(),
+    ]);
   },
 
   methods: {
@@ -611,8 +686,50 @@ export default {
       this.item.source_storage_field = value.field || '';
     },
     ...enhancedMethods,
+
+    async loadGlobalSources() {
+      try {
+        const response = await axios.get(`/api/project/${this.projectId}/global-secret-sources`);
+        this.globalSources = Array.isArray(response.data) ? response.data : [];
+      } catch {
+        // Without the permission only project storages are offered.
+        this.globalSources = [];
+      }
+    },
+
+    globalSourceLoader(providerId) {
+      return projectSourceLoader(this.projectId, providerId);
+    },
+
+    selectGlobalSource(providerId, reference = null) {
+      const source = this.globalSources.find((s) => s.provider_id === providerId);
+      this.item = {
+        ...this.item,
+        source_storage_type: 'global',
+        source_storage_id: null,
+      };
+      this.globalForm = {
+        provider: (reference && reference.provider) || (source ? source.provider : 'infisical'),
+        providerId,
+        mount: reference ? reference.mount : '',
+        environment: reference ? (reference.environment || '') : '',
+        path: reference ? reference.path : '',
+        version: reference ? reference.version : 0,
+        field: reference ? reference.field : '',
+      };
+    },
+
     afterLoadData() {
       this.isSynced = JSON.parse(this.item.plain || '{}').dvls_id != null;
+      if (this.item.source_storage_type === 'global') {
+        let reference = null;
+        try {
+          reference = JSON.parse(this.item.source_storage_key || 'null');
+        } catch {
+          reference = null;
+        }
+        this.selectGlobalSource(reference ? reference.provider_id : '', reference);
+      }
       if (this.item.source_storage_type === 'vault' && !this.item.source_storage_mount) {
         this.item.source_storage_mount = 'secret';
       }

@@ -158,8 +158,12 @@ export default {
   emits: ['update:form'],
   props: {
     form: { type: Object, required: true },
-    // Value-free provider identities from GET /api/global-credential-providers.
+    // Value-free provider identities from GET /api/global-credential-providers,
+    // or a project's sources from GET /api/project/{id}/global-secret-sources.
     providers: { type: Array, default: () => [] },
+    // Returns the SecretLocationPicker loader of a provider; the default
+    // browses as a credential administrator.
+    loaderFor: { type: Function, default: providerLoader },
   },
   data() {
     return { manual: false };
@@ -175,7 +179,7 @@ export default {
       return !!this.selected && this.selected.source === 'database';
     },
     loader() {
-      return providerLoader(this.form.providerId);
+      return this.loaderFor(this.form.providerId);
     },
     pickerValue() {
       if (this.isInfisical) {

@@ -112,6 +112,19 @@ func TestValidateEnvironmentCredentials(t *testing.T) {
 		valid bool
 	}{
 		{"extra variable", []db.EnvironmentCredential{{Name: "db_password", Target: db.EnvironmentCredentialTargetVar, CredentialID: 1}}, true},
+		{"storage secret", []db.EnvironmentCredential{{Name: "db_password", Target: db.EnvironmentCredentialTargetVar, Secret: testStorageSecret()}}, true},
+		{"credential and secret together", []db.EnvironmentCredential{{Name: "db_password", Target: db.EnvironmentCredentialTargetVar, CredentialID: 1, Secret: testStorageSecret()}}, false},
+		{"neither credential nor secret", []db.EnvironmentCredential{{Name: "db_password", Target: db.EnvironmentCredentialTargetVar}}, false},
+		{"secret of a configured provider", []db.EnvironmentCredential{{Name: "db_password", Target: db.EnvironmentCredentialTargetVar, Secret: func() db.GlobalCredentialExternalReference {
+			reference := testStorageSecret()
+			reference.ProviderID = "primary"
+			return reference
+		}()}}, false},
+		{"incomplete secret", []db.EnvironmentCredential{{Name: "db_password", Target: db.EnvironmentCredentialTargetVar, Secret: func() db.GlobalCredentialExternalReference {
+			reference := testStorageSecret()
+			reference.Field = ""
+			return reference
+		}()}}, false},
 		{"environment variable", []db.EnvironmentCredential{{Name: "TF_VAR_token", Target: db.EnvironmentCredentialTargetEnv, CredentialID: 1}}, true},
 		{"uppercase extra variable", []db.EnvironmentCredential{{Name: "DB", Target: db.EnvironmentCredentialTargetVar, CredentialID: 1}}, false},
 		{"lowercase environment variable", []db.EnvironmentCredential{{Name: "token", Target: db.EnvironmentCredentialTargetEnv, CredentialID: 1}}, true},
@@ -167,5 +180,50 @@ func TestValidateGlobalCredentialGrantUnattendedNeedsConsume(t *testing.T) {
 				assert.Error(t, db.ValidateGlobalCredentialGrant(grant))
 			}
 		})
+	}
+}
+
+func TestEnvironmentStorageSecretReferencesRoundTrip(t *testing.T) {
+	store := InitConfigCreateTestStore()
+	t.Cleanup(store.Close)
+	project, err := store.CreateProject(db.Project{Name: "Env storage secret project"})
+	require.NoError(t, err)
+	empty := "{}"
+	secret := db.GlobalCredentialExternalReference{
+		Provider: db.GlobalCredentialProviderInfisical, ProviderID: db.GlobalSecretStorageProviderID(3),
+		Mount: "infra", Environment: "prod", Path: "apps/web", Field: "DB_PASSWORD",
+	}
+	references := []db.EnvironmentCredential{
+		{Name: "DB_PASSWORD", Target: db.EnvironmentCredentialTargetEnv, Secret: secret},
+		{Name: "license_key", Target: db.EnvironmentCredentialTargetVar, CredentialID: 4},
+	}
+
+	created, err := store.CreateEnvironment(db.Environment{ProjectID: project.ID, Name: "Deploy", JSON: "{}", ENV: &empty, Credentials: references, CredentialsSet: true})
+	require.NoError(t, err)
+	loaded, err := store.GetEnvironment(project.ID, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, references, loaded.Credentials, "credential and secret references load together, ordered by name")
+	assert.True(t, loaded.Credentials[0].IsStorageSecret())
+	assert.False(t, loaded.Credentials[1].IsStorageSecret())
+
+	encoded, err := json.Marshal(loaded.Credentials)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[
+		{"name":"DB_PASSWORD","target":"env","credential_id":0,"secret":{"provider":"infisical","provider_id":"storage-3","mount":"infra","environment":"prod","path":"apps/web","version":0,"field":"DB_PASSWORD"}},
+		{"name":"license_key","target":"var","credential_id":4}
+	]`, string(encoded))
+
+	loaded.Credentials = loaded.Credentials[1:]
+	loaded.CredentialsSet = true
+	require.NoError(t, store.UpdateEnvironment(loaded))
+	reloaded, err := store.GetEnvironment(project.ID, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, references[1:], reloaded.Credentials, "an explicit list replaces secret references too")
+}
+
+func testStorageSecret() db.GlobalCredentialExternalReference {
+	return db.GlobalCredentialExternalReference{
+		Provider: db.GlobalCredentialProviderInfisical, ProviderID: db.GlobalSecretStorageProviderID(3),
+		Mount: "infra", Environment: "prod", Path: "apps/web", Field: "DB_PASSWORD",
 	}
 }

@@ -203,6 +203,11 @@ func normalizeGlobalSecretStorage(storage *db.GlobalSecretStorage, requireSecret
 		return common_errors.NewValidationError("a global connection is Infisical, Vault or OpenBao")
 	}
 	storage.Params[globalStorageParamScopes] = scopesParam(scopes)
+	secretProjects, err := normalizeGlobalSecretStorageSecretProjects(storage.Type, scopes, storage.SecretProjects)
+	if err != nil {
+		return err
+	}
+	storage.SecretProjects = secretProjects
 	return nil
 }
 

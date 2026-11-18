@@ -33,15 +33,22 @@ func (p *TaskPool) ResolveTaskGlobalCredentials(
 		runner.Log("Global credentials: " + err.Error())
 		return "", err
 	}
-	if len(bindings) == 0 {
+	storageSecrets := runner.taskStorageSecretReferences()
+	if len(bindings) == 0 && len(storageSecrets) == 0 {
 		return taskSecret, nil
-	}
-	if p.globalCredentialResolver == nil {
-		return "", errors.New("global credential resolver unavailable")
 	}
 	injector, err := newTaskGlobalCredentialInjector(taskSecret)
 	if err != nil {
 		return "", err
+	}
+	if err = p.injectProjectSecrets(ctx, runner, storageSecrets, injector); err != nil {
+		return "", err
+	}
+	if len(bindings) == 0 {
+		return injector.encode()
+	}
+	if p.globalCredentialResolver == nil {
+		return "", errors.New("global credential resolver unavailable")
 	}
 	actorID := 0
 	if runner.Task.UserID != nil {
@@ -78,6 +85,7 @@ func (t *TaskRunner) taskGlobalCredentialBindings() ([]pro_interfaces.GlobalCred
 	for _, secret := range t.Environment.Secrets {
 		groupSecrets[secret.Name] = struct{}{}
 	}
+	storageSecrets := 0
 	for _, reference := range t.Environment.Credentials {
 		if _, exists := t.Task.GlobalCredentialBindings[reference.Name]; exists {
 			return nil, errors.New("variable group credential " + reference.Name + " conflicts with a workflow binding")
@@ -85,12 +93,17 @@ func (t *TaskRunner) taskGlobalCredentialBindings() ([]pro_interfaces.GlobalCred
 		if _, exists := groupSecrets[reference.Name]; exists {
 			return nil, errors.New("variable group credential " + reference.Name + " conflicts with a variable group secret")
 		}
+		if reference.IsStorageSecret() {
+			// Read through the project's storage grant, not a credential grant.
+			storageSecrets++
+			continue
+		}
 		bindings = append(bindings, pro_interfaces.GlobalCredentialTaskBinding{
 			CredentialID: reference.CredentialID, Target: reference.Name,
 			Env: reference.Target == db.EnvironmentCredentialTargetEnv,
 		})
 	}
-	if len(bindings) > db.MaxTaskGlobalCredentialBindings {
+	if len(bindings)+storageSecrets > db.MaxTaskGlobalCredentialBindings {
 		return nil, errors.New("task global credential bindings exceed maximum")
 	}
 	sort.Slice(bindings, func(left, right int) bool { return bindings[left].Target < bindings[right].Target })
@@ -107,6 +120,9 @@ func (t *TaskRunner) GlobalCredentialBindingTargets() []string {
 	names := make([]string, 0, len(bindings))
 	for _, binding := range bindings {
 		names = append(names, binding.Target)
+	}
+	for _, reference := range t.taskStorageSecretReferences() {
+		names = append(names, reference.Name)
 	}
 	return names
 }

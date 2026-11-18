@@ -236,6 +236,7 @@ func runService() {
 			External: globalCredentialExternalAdapter(store, encryptionService),
 		},
 	))
+	taskPool.SetProjectSecretReader(projectSecretReader(store, encryptionService))
 	taskPool.SetAuditRecorder(auditService.Recorder())
 	taskPool.SetWorkflowRepo(workflowStore)
 

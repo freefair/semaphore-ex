@@ -109,7 +109,8 @@ func (key *AccessKey) IsNativelyReadOnly() bool {
 		return false
 	}
 
-	return *key.SourceStorageType == AccessKeySourceStorageFile || *key.SourceStorageType == AccessKeySourceStorageEnv
+	return *key.SourceStorageType == AccessKeySourceStorageFile || *key.SourceStorageType == AccessKeySourceStorageEnv ||
+		*key.SourceStorageType == AccessKeySourceStorageGlobal
 }
 
 func (key *AccessKey) IsEmpty() bool {
@@ -123,7 +124,7 @@ func (key *AccessKey) IsEmpty() bool {
 
 	if key.SourceStorageType != nil {
 		switch *key.SourceStorageType {
-		case AccessKeySourceStorageEnv, AccessKeySourceStorageFile:
+		case AccessKeySourceStorageEnv, AccessKeySourceStorageFile, AccessKeySourceStorageGlobal:
 			return key.SourceStorageKey == nil || *key.SourceStorageKey == ""
 		case AccessKeySourceStorageVault:
 			return key.SourceStorageID == nil

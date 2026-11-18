@@ -5,13 +5,10 @@
       <v-spacer />
       <v-btn
         color="primary"
-        :aria-label="$t('globalSecretStorageAdd')"
+        variant="elevated"
         data-testid="global-storage-create"
         @click="openEditor(null)"
-      >
-        <v-icon class="d-sm-none">mdi-plus</v-icon>
-        <span class="d-none d-sm-inline">{{ $t('globalSecretStorageAdd') }}</span>
-      </v-btn>
+      >{{ $t('globalSecretStorageNew') }}</v-btn>
     </v-toolbar>
     <v-divider />
 
@@ -77,20 +74,19 @@
         </span>
       </template>
       <template v-slot:item.actions="{ item }">
-        <div v-if="item.source === 'database'" class="d-flex justify-end">
+        <v-btn-group
+          v-if="item.source === 'database'"
+          density="compact"
+          data-testid="global-storage-actions"
+        >
           <v-btn
-            icon
-            variant="text"
-            :loading="rowTesting === item.key"
-            :aria-label="$t('globalSecretStorageTest')"
-            data-testid="global-storage-row-test-button"
-            @click="testRow(item)"
+            :aria-label="$t('delete')"
+            data-testid="global-storage-delete"
+            @click="openDelete(item.storage)"
           >
-            <v-icon>mdi-connection</v-icon>
+            <v-icon>mdi-delete</v-icon>
           </v-btn>
           <v-btn
-            icon
-            variant="text"
             :aria-label="$t('edit')"
             data-testid="global-storage-edit"
             @click="openEditor(item.storage)"
@@ -98,30 +94,35 @@
             <v-icon>mdi-pencil</v-icon>
           </v-btn>
           <v-btn
-            icon
-            variant="text"
-            class="ml-2"
-            :aria-label="$t('delete')"
-            data-testid="global-storage-delete"
-            @click="deleteTarget = item.storage"
+            :loading="rowTesting === item.key"
+            :aria-label="$t('globalSecretStorageTest')"
+            data-testid="global-storage-row-test-button"
+            @click="testRow(item)"
           >
-            <v-icon>mdi-delete</v-icon>
+            <v-icon>mdi-connection</v-icon>
           </v-btn>
-        </div>
+        </v-btn-group>
       </template>
     </v-data-table>
 
-    <v-dialog v-model="editorOpen" max-width="860" persistent scrollable>
-      <v-card
-        data-testid="global-storage-dialog"
-        role="dialog"
-        aria-labelledby="global-storage-dialog-title"
-      >
-        <v-card-title id="global-storage-dialog-title">
-          {{ form.id ? $t('globalSecretStorageEdit') : $t('globalSecretStorageAdd') }}
-        </v-card-title>
-        <v-card-text>
-          <v-form ref="form">
+    <EditDialog
+      v-model="editorOpen"
+      test-id="global-storage-dialog"
+      :title="form.id ? $t('globalSecretStorageEdit') : $t('globalSecretStorageAdd')"
+      :save-button-text="$t('save')"
+      :max-width="860"
+      expandable
+      name="globalSecretStorage"
+    >
+      <template v-slot:form="{ onSave, onError, needSave, needReset }">
+        <DialogForm
+          test-id="global-storage-form"
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="save"
+          @save="onSave"
+          @error="onError"
+        >
             <div class="text-title-small mb-2">
               {{ $t('globalSecretStorageSectionConnection') }}
             </div>
@@ -240,7 +241,7 @@
                 v-if="!scopeEditor"
                 ref="addScope"
                 variant="text"
-                color="primary"
+                color="blue-darken-1"
                 prepend-icon="mdi-plus"
                 :disabled="saving"
                 data-testid="global-storage-add-scope"
@@ -337,11 +338,14 @@
                 {{ $t('globalSecretStorageScopePending') }}
               </v-alert>
               <div class="d-flex justify-end">
-                <v-btn variant="text" @click="closeScopeEditor">{{ $t('cancel') }}</v-btn>
                 <v-btn
-                  color="primary"
-                  variant="flat"
-                  class="ml-2"
+                  color="blue-darken-1"
+                  variant="text"
+                  @click="closeScopeEditor"
+                >{{ $t('cancel') }}</v-btn>
+                <v-btn
+                  color="blue-darken-1"
+                  variant="text"
                   :disabled="!scopeComplete"
                   data-testid="global-storage-scope-confirm"
                   @click="addScope"
@@ -384,68 +388,108 @@
                 data-testid="global-storage-remote-runners"
               />
             </template>
-          </v-form>
-          <v-alert
-            v-if="saveError"
-            type="error"
-            variant="tonal"
-            density="compact"
-            class="mt-4"
-            data-testid="global-storage-save-error"
-          >
-            {{ saveError }}
-          </v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="saving" @click="editorOpen = false">
-            {{ $t('cancel') }}
-          </v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="saving"
-            data-testid="global-storage-save"
-            @click="save"
-          >
-            {{ $t('save') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
 
-    <v-dialog :model-value="deleteTarget != null" max-width="480" persistent>
-      <v-card v-if="deleteTarget" data-testid="global-storage-delete-dialog">
-        <v-card-title>
-          {{ $t('globalSecretStorageDeleteTitle', { name: deleteTarget.name }) }}
-        </v-card-title>
-        <v-card-text>
+            <v-divider class="my-4" />
+            <div class="d-flex align-center mb-1">
+              <div class="text-title-small">{{ $t('globalSecretStorageSecretProjects') }}</div>
+              <v-spacer />
+              <v-btn
+                variant="text"
+                color="blue-darken-1"
+                prepend-icon="mdi-plus"
+                :disabled="saving || form.params.secret_scopes.length === 0"
+                data-testid="global-storage-add-secret-project"
+                @click="addSecretProject"
+              >
+                {{ $t('globalSecretStorageAddSecretProject') }}
+              </v-btn>
+            </div>
+            <v-alert
+              v-if="form.params.secret_scopes.length === 0"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-3"
+              data-testid="global-storage-secret-projects-need-scopes"
+            >
+              {{ $t('globalSecretStorageSecretProjectsNeedScopes') }}
+            </v-alert>
+            <v-row class="align-center"
+              v-for="(grant, index) in secretProjects"
+              :key="grant.key"
+              density="compact"
+              data-testid="global-storage-secret-project"
+            >
+              <v-col cols="12" md="4">
+                <v-autocomplete
+                  v-model="grant.project_id"
+                  :items="projects"
+                  item-title="name"
+                  item-value="id"
+                  :label="$t('globalSecretStorageSecretProject')"
+                  :rules="[(v) => !!v || $t('globalSecretStorageSecretProjectRequired'),
+                           (v) => secretProjects.filter((g) => g.project_id === v).length < 2
+                             || $t('globalSecretStorageSecretProjectTwice')]"
+                  variant="outlined"
+                  density="compact"
+                  data-testid="global-storage-secret-project-project"
+                />
+              </v-col>
+              <v-col cols="10" md="7">
+                <v-select
+                  v-model="grant.scopeKeys"
+                  :items="scopeChoices"
+                  item-title="title"
+                  item-value="value"
+                  multiple
+                  chips
+                  closable-chips
+                  :label="$t('globalSecretStorageSecretProjectScopes')"
+                  :rules="[(v) => (v && v.length > 0)
+                    || $t('globalSecretStorageSecretProjectScopesRequired')]"
+                  variant="outlined"
+                  density="compact"
+                  data-testid="global-storage-secret-project-scopes"
+                />
+              </v-col>
+              <v-col cols="2" md="1" class="d-flex justify-end">
+                <v-btn
+                  icon
+                  variant="text"
+                  :aria-label="$t('delete')"
+                  data-testid="global-storage-remove-secret-project"
+                  @click="secretProjects.splice(index, 1)"
+                >
+                  <v-icon>mdi-delete</v-icon>
+                </v-btn>
+              </v-col>
+            </v-row>
+        </DialogForm>
+      </template>
+    </EditDialog>
+
+    <EditDialog
+      v-model="deleteDialog"
+      test-id="global-storage-delete-dialog"
+      :title="deleteTarget
+        ? $t('globalSecretStorageDeleteTitle', { name: deleteTarget.name }) : ''"
+      icon="mdi-delete"
+      icon-color="error"
+      :save-button-text="$t('delete')"
+      :max-width="480"
+    >
+      <template v-slot:form="{ onSave, onError, needSave, needReset }">
+        <DialogForm
+          :need-save="needSave"
+          :need-reset="needReset"
+          :submit="remove"
+          @save="onSave"
+          @error="onError"
+        >
           {{ $t('globalSecretStorageDeleteText') }}
-          <v-alert
-            v-if="deleteError"
-            type="error"
-            variant="tonal"
-            density="compact"
-            class="mt-4"
-          >
-            {{ deleteError }}
-          </v-alert>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="deleting" @click="closeDelete">{{ $t('cancel') }}</v-btn>
-          <v-btn
-            color="error"
-            variant="text"
-            :loading="deleting"
-            data-testid="global-storage-delete-confirm"
-            @click="remove"
-          >
-            {{ $t('delete') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        </DialogForm>
+      </template>
+    </EditDialog>
   </div>
 </template>
 
@@ -456,6 +500,8 @@ import InfisicalPAMStorageFields from '@/components/enhanced/InfisicalPAMStorage
 import RuntimeProviderAuthFields from '@/components/enhanced/RuntimeProviderAuthFields.vue';
 import SecretLocationPicker from '@/components/enhanced/SecretLocationPicker.vue';
 import { browseError, draftLoader } from '@/lib/enhanced/secret-browse';
+import EditDialog from '@/components/EditDialog.vue';
+import DialogForm from '@/components/enhanced/DialogForm.vue';
 
 const TYPE_LABELS = { infisical: 'Infisical', vault: 'Vault', openbao: 'OpenBao' };
 
@@ -522,7 +568,13 @@ export function storageBody(form, secretSource) {
 }
 
 export default {
-  components: { InfisicalPAMStorageFields, RuntimeProviderAuthFields, SecretLocationPicker },
+  components: {
+    InfisicalPAMStorageFields,
+    RuntimeProviderAuthFields,
+    SecretLocationPicker,
+    EditDialog,
+    DialogForm,
+  },
 
   data() {
     return {
@@ -535,7 +587,6 @@ export default {
       form: emptyForm(),
       secretSource: 'database',
       saving: false,
-      saveError: null,
       testing: false,
       testResult: null,
       rowTesting: null,
@@ -549,9 +600,12 @@ export default {
       scopePending: false,
       scopeAnnouncement: '',
       testRequest: 0,
+      deleteDialog: false,
       deleteTarget: null,
-      deleting: false,
-      deleteError: null,
+      // Projects that read secrets directly; scopes are kept as keys of the
+      // storage's own scopes while the form is open.
+      secretProjects: [],
+      secretProjectKey: 0,
       authMethods: [
         { value: 'token', text: 'Token' },
         { value: 'approle', text: 'AppRole' },
@@ -634,6 +688,11 @@ export default {
         ? this.$t('globalSecretStorageScopeProject')
         : this.$t('globalSecretStorageScopeMount');
     },
+    scopeChoices() {
+      return (this.form.params.secret_scopes || []).map((scope) => ({
+        title: this.scopeLabel(scope), value: this.scopeKey(scope),
+      }));
+    },
     scopeComplete() {
       return this.form.type === 'infisical'
         ? !!(this.scopeDraft.project && this.scopeDraft.environment)
@@ -706,8 +765,11 @@ export default {
         form.secret = '';
       }
       this.form = form;
+      this.secretProjects = (form.secret_projects || []).map((grant) => this.newSecretProject(
+        grant.project_id,
+        (grant.scopes || []).map((scope) => this.scopeKey(scope)),
+      ));
       this.secretSource = 'database';
-      this.saveError = null;
       this.testResult = null;
       this.scopeNames = {};
       this.closeScopeEditor();
@@ -866,14 +928,36 @@ export default {
       this.scopeNames = names;
     },
 
-    async validateForm() {
-      const { valid } = await this.$refs.form.validate();
-      return valid;
+    newSecretProject(projectId, scopeKeys) {
+      this.secretProjectKey += 1;
+      return { key: this.secretProjectKey, project_id: projectId, scopeKeys };
     },
 
+    addSecretProject() {
+      this.secretProjects.push(this.newSecretProject(null, []));
+    },
+
+    // secretProjectsBody turns the form's scope keys back into scopes; a key
+    // whose storage scope was removed in the same edit drops out.
+    secretProjectsBody() {
+      const byKey = Object.fromEntries((this.form.params.secret_scopes || [])
+        .map((scope) => [this.scopeKey(scope), scope]));
+      return this.secretProjects
+        .map((grant) => ({
+          project_id: grant.project_id,
+          scopes: grant.scopeKeys.map((key) => byKey[key]).filter((scope) => scope)
+            .map((scope) => ({
+              project_id: scope.project_id,
+              environment: scope.environment || '',
+              path: scope.path || '',
+            })),
+        }));
+    },
+
+    // Runs as the dialog's save. A picked scope that was not added yet would
+    // be lost silently, so saving stops there and points to it.
     async save() {
       if (this.scopeEditor) {
-        // A location picked but not added would be lost silently.
         this.scopePending = true;
         await this.$nextTick();
         const editor = this.$refs.scopeEditor;
@@ -881,44 +965,33 @@ export default {
         if (element && element.scrollIntoView) {
           element.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
-        return;
+        throw new Error(this.$t('globalSecretStorageScopePending'));
       }
-      if (!(await this.validateForm())) return;
       this.saving = true;
-      this.saveError = null;
-      const body = storageBody(this.form, this.secretSource);
+      const body = {
+        ...storageBody(this.form, this.secretSource),
+        secret_projects: this.secretProjectsBody(),
+      };
       try {
         if (this.form.id) {
           await axios.put(`/api/global-secret-storages/${this.form.id}`, body);
         } else {
           await axios.post('/api/global-secret-storages', body);
         }
-        this.editorOpen = false;
-        await this.load();
-      } catch (error) {
-        this.saveError = getErrorMessage(error);
       } finally {
         this.saving = false;
       }
+      await this.load();
     },
 
-    closeDelete() {
-      this.deleteTarget = null;
-      this.deleteError = null;
+    openDelete(storage) {
+      this.deleteTarget = storage;
+      this.deleteDialog = true;
     },
 
     async remove() {
-      this.deleting = true;
-      this.deleteError = null;
-      try {
-        await axios.delete(`/api/global-secret-storages/${this.deleteTarget.id}`);
-        this.closeDelete();
-        await this.load();
-      } catch (error) {
-        this.deleteError = getErrorMessage(error);
-      } finally {
-        this.deleting = false;
-      }
+      await axios.delete(`/api/global-secret-storages/${this.deleteTarget.id}`);
+      await this.load();
     },
   },
 };

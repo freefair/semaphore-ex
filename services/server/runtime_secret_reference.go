@@ -15,6 +15,9 @@ import (
 const maximumRuntimeSecretProviderTimeout = 30 * time.Second
 
 func normalizeRuntimeSecretReference(key *db.AccessKey, storageRepo db.SecretStorageRepository) error {
+	if key.SourceStorageType != nil && *key.SourceStorageType == db.AccessKeySourceStorageGlobal {
+		return normalizeGlobalStorageKeyReference(key, storageRepo)
+	}
 	if key.SourceStorageType == nil || *key.SourceStorageType != db.AccessKeySourceStorageVault {
 		return nil
 	}

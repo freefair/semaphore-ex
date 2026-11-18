@@ -91,6 +91,8 @@ func (s *accessKeyEncryptionServiceImpl) getDeserializer(key *db.AccessKey) (Acc
 	switch *key.SourceStorageType {
 	case db.AccessKeySourceStorageEnv, db.AccessKeySourceStorageFile:
 		return &LocalAccessKeyDeserializer{}, true, nil
+	case db.AccessKeySourceStorageGlobal:
+		return newGlobalStorageKeyDeserializer(s.secretStorageRepo, s), true, nil
 	case db.AccessKeySourceStorageVault:
 		if key.SourceStorageID == nil {
 			return &LocalAccessKeyDeserializer{}, false, errors.New("vault storage id is required")
