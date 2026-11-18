@@ -2835,7 +2835,7 @@ symbols:
     - services/server/global_secret_storage_ex_test.go::TestGlobalInfisicalSecretSourceReadsOnlyInsideItsScopes
     - services/server/global_secret_storage_ex_test.go::TestGlobalSecretStorageServiceValidatesScopesAndRunnerTrust
   - name: db:GlobalSecretStorageSecretProject
-    signature: struct{ProjectID int "json:\"project_id\""; Scopes []db.GlobalSecretStorageScope "json:\"scopes\""}
+    signature: struct{ProjectID int "json:\"project_id\""; Scopes []db.GlobalSecretStorageScope "json:\"scopes\""; Unattended bool "json:\"unattended\""}
     implementation: core
     behavior_tests:
     - db/sql/global_secret_storage_ex_test.go::TestGlobalSecretStorageSecretProjects

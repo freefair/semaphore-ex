@@ -89,15 +89,15 @@ func TestProjectSecretSourceServiceReadsOnlyInsideTheProjectScopes(t *testing.T)
 	})
 
 	t.Run("reads inside the project scope", func(t *testing.T) {
-		value, err := sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/web"))
+		value, err := sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/web"), false)
 		require.NoError(t, err)
 		assert.Equal(t, "web-value", string(value))
 	})
 
 	t.Run("refuses outside the project scope, other projects and wrong providers", func(t *testing.T) {
-		_, err := sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/billing"))
+		_, err := sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/billing"), false)
 		assert.ErrorIs(t, err, ErrProjectSecretNotGranted, "inside the storage scope but outside the project's")
-		_, err = sources.ReadProjectSecret(context.Background(), other.ID, reference("apps/web"))
+		_, err = sources.ReadProjectSecret(context.Background(), other.ID, reference("apps/web"), false)
 		assert.ErrorIs(t, err, ErrProjectSecretNotGranted)
 		wrongProvider := reference("apps/web")
 		wrongProvider.Provider = "vault"
@@ -105,6 +105,19 @@ func TestProjectSecretSourceServiceReadsOnlyInsideTheProjectScopes(t *testing.T)
 		configured := reference("apps/web")
 		configured.ProviderID = "primary"
 		assert.ErrorIs(t, sources.AuthorizeProjectSecret(granted.ID, configured), ErrProjectSecretNotGranted)
+	})
+
+	t.Run("schedules and integrations need the unattended grant", func(t *testing.T) {
+		_, err := sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/web"), true)
+		assert.ErrorIs(t, err, ErrProjectSecretNotGranted)
+		current, err := store.GetGlobalSecretStorage(storage.ID)
+		require.NoError(t, err)
+		current.SecretProjects[0].Unattended = true
+		_, err = store.UpdateGlobalSecretStorage(current, current.Revision)
+		require.NoError(t, err)
+		value, err := sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/web"), true)
+		require.NoError(t, err)
+		assert.Equal(t, "web-value", string(value))
 	})
 
 	t.Run("narrowing the storage narrows the project", func(t *testing.T) {
@@ -115,7 +128,7 @@ func TestProjectSecretSourceServiceReadsOnlyInsideTheProjectScopes(t *testing.T)
 		// longer lies inside the storage's scopes.
 		_, err = store.UpdateGlobalSecretStorage(current, current.Revision)
 		require.NoError(t, err)
-		_, err = sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/web"))
+		_, err = sources.ReadProjectSecret(context.Background(), granted.ID, reference("apps/web"), false)
 		assert.ErrorIs(t, err, ErrProjectSecretNotGranted)
 		listed, err := sources.ListProjectSecretSources(granted.ID)
 		require.NoError(t, err)
@@ -153,4 +166,44 @@ func TestProjectSecretSourceServiceBrowsesWithTheProjectScopes(t *testing.T) {
 
 	_, err = sources.BrowseProjectSecretSource(context.Background(), project.ID+1, db.GlobalSecretStorageProviderID(storage.ID), pro_interfaces.SecretBrowseLocation{})
 	assert.ErrorIs(t, err, ErrProjectSecretNotGranted, "another project cannot browse the storage")
+}
+
+// revokingReader removes the project's grant while the store answers, as a
+// concurrent administrator would.
+type revokingReader struct {
+	revoke func()
+}
+
+func (r revokingReader) ResolveGlobalCredentialExternal(context.Context, db.GlobalCredentialExternalReference) (pro_interfaces.GlobalCredentialExternalResult, error) {
+	r.revoke()
+	return pro_interfaces.GlobalCredentialExternalResult{Value: []byte("late-value")}, nil
+}
+
+func TestProjectSecretSourceServiceDropsAReadWhoseGrantEndedMeanwhile(t *testing.T) {
+	store, service, _ := newGlobalStorageFixture(t)
+	project, err := store.CreateProject(db.Project{Name: "racing"})
+	require.NoError(t, err)
+	storage, err := service.Create(db.GlobalSecretStorage{
+		Name: "Shared", Type: db.SecretStorageTypeInfisical, Secret: "s", Params: infisicalParams("https://app.infisical.com", nil),
+		SecretProjects: []db.GlobalSecretStorageSecretProject{{ProjectID: project.ID, Scopes: []db.GlobalSecretStorageScope{
+			{ProjectID: "proj-1", Environment: "prod", Path: "apps/web"},
+		}}},
+	})
+	require.NoError(t, err)
+	reader := revokingReader{revoke: func() {
+		current, err := store.GetGlobalSecretStorage(storage.ID)
+		require.NoError(t, err)
+		current.SecretProjects = nil
+		_, err = store.UpdateGlobalSecretStorage(current, current.Revision)
+		require.NoError(t, err)
+	}}
+	sources := NewProjectSecretSourceService(store, nil, reader)
+
+	value, err := sources.ReadProjectSecret(context.Background(), project.ID, db.GlobalCredentialExternalReference{
+		Provider: db.GlobalCredentialProviderInfisical, ProviderID: db.GlobalSecretStorageProviderID(storage.ID),
+		Mount: "proj-1", Environment: "prod", Path: "apps/web", Field: "DB_PASSWORD",
+	}, false)
+
+	assert.ErrorIs(t, err, ErrProjectSecretNotGranted)
+	assert.Nil(t, value)
 }

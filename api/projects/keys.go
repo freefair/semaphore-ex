@@ -66,7 +66,7 @@ func GetKeys(w http.ResponseWriter, r *http.Request) {
 	if key := helpers.GetFromContext(r, "accessKey"); key != nil {
 		k := key.(db.AccessKey)
 		server.ExposeRuntimeSecretReference(&k)
-		helpers.WriteJSON(w, http.StatusOK, accessKeyReadDTOFrom(k))
+		helpers.WriteJSON(w, http.StatusOK, accessKeyReadDTOFor(r, k))
 		return
 	}
 
@@ -82,7 +82,7 @@ func GetKeys(w http.ResponseWriter, r *http.Request) {
 	response := make([]accessKeyReadDTO, 0, len(keys))
 	for index := range keys {
 		server.ExposeRuntimeSecretReference(&keys[index])
-		response = append(response, accessKeyReadDTOFrom(keys[index]))
+		response = append(response, accessKeyReadDTOFor(r, keys[index]))
 	}
 
 	helpers.WriteJSON(w, http.StatusOK, response)

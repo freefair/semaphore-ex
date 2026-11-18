@@ -83,13 +83,13 @@ describe('global secret storages', () => {
 
     expect(wrapper.vm.secretProjects.map((grant) => grant.scopeKeys)).to.deep.equal([['infra|prod|apps/web']]);
     wrapper.vm.addSecretProject();
-    Object.assign(wrapper.vm.secretProjects[1], { project_id: 8, scopeKeys: ['infra|prod|apps/api'] });
+    Object.assign(wrapper.vm.secretProjects[1], { project_id: 8, scopeKeys: ['infra|prod|apps/api'], unattended: true });
     await wrapper.vm.save();
 
     const put = http.requests.find((req) => req.method === 'put');
     expect(put.data.secret_projects).to.deep.equal([
-      { project_id: 7, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/web' }] },
-      { project_id: 8, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/api' }] },
+      { project_id: 7, unattended: false, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/web' }] },
+      { project_id: 8, unattended: true, scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/api' }] },
     ]);
   });
 

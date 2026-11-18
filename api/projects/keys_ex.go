@@ -223,3 +223,19 @@ func requireGlobalStorageKeyPermission(w http.ResponseWriter, r *http.Request, k
 	})
 	return false
 }
+
+// accessKeyReadDTOFor shows where a key reads a global storage's secret only
+// to people who may pick such secrets themselves; key viewers see that the
+// key reads one, not its location.
+func accessKeyReadDTOFor(r *http.Request, key db.AccessKey) accessKeyReadDTO {
+	response := accessKeyReadDTOFrom(key)
+	if key.SourceStorageType == nil || *key.SourceStorageType != db.AccessKeySourceStorageGlobal {
+		return response
+	}
+	user := helpers.UserFromContext(r)
+	permissions, _ := helpers.GetFromContext(r, "permissions").(db.ProjectUserPermission)
+	if user == nil || (!user.Admin && !permissions.Can(db.CanListGrantedCredentials|db.CanConsumeGrantedCredentials)) {
+		response.SourceStorageKey = nil
+	}
+	return response
+}

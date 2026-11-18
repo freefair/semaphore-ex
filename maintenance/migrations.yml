@@ -1264,5 +1264,5 @@ migrations:
   owner: fork
   rationale: Store the scoped secret reads a global secret storage grants to projects and the Variable Group references to secrets of global storages.
   files:
-    migrations_ex/v2.20.18-ex1.6.sql: c489356cd36355bb06d819e155767ce956f7556836f1cf3f476c6eea75e5294e
+    migrations_ex/v2.20.18-ex1.6.sql: d356f797ab2d7c2477d34340ac6bba62873de2c2aa5101d286adf2e7bb5bf0fc
     migrations_ex/v2.20.18-ex1.6.err.sql: 27fd5737502e09453661b4694b920f823d7faefbf4fba6f80e99a3102c1c7804

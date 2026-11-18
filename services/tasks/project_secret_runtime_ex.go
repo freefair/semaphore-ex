@@ -12,7 +12,43 @@ import (
 // directly. It authorizes the reference against the project's current scopes
 // before reading.
 type ProjectSecretReader interface {
-	ReadProjectSecret(ctx context.Context, projectID int, reference db.GlobalCredentialExternalReference) ([]byte, error)
+	ReadProjectSecret(ctx context.Context, projectID int, reference db.GlobalCredentialExternalReference, unattended bool) ([]byte, error)
+}
+
+// projectSecretActor returns the user a task's direct secrets are read for:
+// the person who started it, or for schedules and integrations the principal
+// who answers for them. unattended reports the latter. 0 means nobody may.
+func (p *TaskPool) projectSecretActor(task db.Task) (actorID int, unattended bool) {
+	if task.UserID != nil && *task.UserID > 0 {
+		return *task.UserID, false
+	}
+	principals, ok := p.store.(interface {
+		GetTaskCredentialPrincipal(task db.Task) (userID int, ok bool, err error)
+	})
+	if !ok {
+		return 0, true
+	}
+	userID, found, err := principals.GetTaskCredentialPrincipal(task)
+	if err != nil || !found {
+		return 0, true
+	}
+	// A disabled user answers for nothing.
+	user, err := p.store.GetUser(userID)
+	if err != nil || user.Disabled {
+		return 0, true
+	}
+	return userID, true
+}
+
+// authorizeProjectSecretActor applies the rule global credentials follow: the
+// actor may run the template and consume granted secrets.
+func (p *TaskPool) authorizeProjectSecretActor(task db.Task, actorID int) bool {
+	if actorID <= 0 {
+		return false
+	}
+	permission, err := p.store.GetTemplatePermissionContext(task.ProjectID, task.TemplateID, actorID)
+	return err == nil && permission.EffectivePermissions.Can(db.CanRunTemplate) &&
+		permission.ProjectPermissions.Can(db.CanConsumeGrantedCredentials)
 }
 
 // taskStorageSecretReferences returns the Variable Group references that read
@@ -45,8 +81,13 @@ func (p *TaskPool) injectProjectSecrets(
 		runner.Log("Global secrets: secrets of global storages cannot be read on this server")
 		return errors.New("project secret reader unavailable")
 	}
+	actorID, unattended := p.projectSecretActor(runner.Task)
+	if !p.authorizeProjectSecretActor(runner.Task, actorID) {
+		runner.Log("Global secrets: whoever runs this task may not use the secrets of global storages; they need the permissions to run the template and to consume granted credentials")
+		return errors.New("project secret actor not permitted")
+	}
 	for _, reference := range references {
-		value, err := p.projectSecretReader.ReadProjectSecret(ctx, runner.Task.ProjectID, reference.Secret)
+		value, err := p.projectSecretReader.ReadProjectSecret(ctx, runner.Task.ProjectID, reference.Secret, unattended)
 		if err != nil {
 			runner.Log("Global secrets: " + reference.Name + " could not be read; check that a global storage still grants it to this project")
 			return errors.New("project secret " + reference.Name + " unavailable")

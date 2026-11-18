@@ -43,3 +43,30 @@ func TestGlobalStorageKeysNeedListAndConsume(t *testing.T) {
 		})
 	}
 }
+
+func TestGlobalStorageKeyLocationIsShownOnlyToConsumers(t *testing.T) {
+	f := newResourceFixture(t)
+	source := db.AccessKeySourceStorageGlobal
+	location := `{"provider":"openbao","provider_id":"storage-1","mount":"secret","path":"apps/web/db","version":1,"field":"password"}`
+	key := db.AccessKey{ID: 3, Name: "deploy", Type: db.AccessKeyString, ProjectID: &f.project.ID, SourceStorageType: &source, SourceStorageKey: &location}
+	f.user.Admin = false
+	for _, tt := range []struct {
+		name        string
+		permissions db.ProjectUserPermission
+		visible     bool
+	}{
+		{"key viewer", db.CanViewAccessKeys, false},
+		{"consumer", db.CanViewAccessKeys | db.CanListGrantedCredentials | db.CanConsumeGrantedCredentials, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, _ := f.request(http.MethodGet, "", map[string]any{"permissions": tt.permissions}, nil)
+			dto := accessKeyReadDTOFor(r, key)
+			assert.Equal(t, &source, dto.SourceStorageType, "everyone sees that the key reads a global storage")
+			if tt.visible {
+				assert.Equal(t, &location, dto.SourceStorageKey)
+			} else {
+				assert.Nil(t, dto.SourceStorageKey)
+			}
+		})
+	}
+}

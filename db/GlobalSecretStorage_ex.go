@@ -117,6 +117,9 @@ func (s GlobalSecretStorageScope) Admits(reference GlobalCredentialExternalRefer
 type GlobalSecretStorageSecretProject struct {
 	ProjectID int                        `json:"project_id"`
 	Scopes    []GlobalSecretStorageScope `json:"scopes"`
+	// Unattended lets schedules and integrations read the secrets too, as
+	// their principal. Off by default, as for global credential grants.
+	Unattended bool `json:"unattended"`
 }
 
 // ScopeContains reports whether every secret inner admits is also admitted by

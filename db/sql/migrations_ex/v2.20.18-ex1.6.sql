@@ -3,6 +3,7 @@ create table `global_secret_storage_secret_project` (
  `storage_id` int not null, `project_id` int not null,
  `scope_project` varchar(255) not null, `scope_environment` varchar(64) not null default '',
  `scope_path` varchar(1024) not null default '',
+ `unattended` {{ if .Postgresql }}boolean not null default false{{ else }}integer not null default 0{{ end }},
  foreign key (`storage_id`) references `global_secret_storage`(`id`) on delete cascade,
  foreign key (`project_id`) references `project`(`id`) on delete cascade
 );

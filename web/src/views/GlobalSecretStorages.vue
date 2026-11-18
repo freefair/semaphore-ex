@@ -435,7 +435,7 @@
                   data-testid="global-storage-secret-project-project"
                 />
               </v-col>
-              <v-col cols="10" md="7">
+              <v-col cols="10" md="5">
                 <v-select
                   v-model="grant.scopeKeys"
                   :items="scopeChoices"
@@ -450,6 +450,15 @@
                   variant="outlined"
                   density="compact"
                   data-testid="global-storage-secret-project-scopes"
+                />
+              </v-col>
+              <v-col cols="10" md="2">
+                <v-checkbox
+                  v-model="grant.unattended"
+                  :label="$t('gcOpUnattended')"
+                  density="compact"
+                  hide-details
+                  data-testid="global-storage-secret-project-unattended"
                 />
               </v-col>
               <v-col cols="2" md="1" class="d-flex justify-end">
@@ -768,6 +777,7 @@ export default {
       this.secretProjects = (form.secret_projects || []).map((grant) => this.newSecretProject(
         grant.project_id,
         (grant.scopes || []).map((scope) => this.scopeKey(scope)),
+        grant.unattended === true,
       ));
       this.secretSource = 'database';
       this.testResult = null;
@@ -928,9 +938,11 @@ export default {
       this.scopeNames = names;
     },
 
-    newSecretProject(projectId, scopeKeys) {
+    newSecretProject(projectId, scopeKeys, unattended = false) {
       this.secretProjectKey += 1;
-      return { key: this.secretProjectKey, project_id: projectId, scopeKeys };
+      return {
+        key: this.secretProjectKey, project_id: projectId, scopeKeys, unattended,
+      };
     },
 
     addSecretProject() {
@@ -945,6 +957,7 @@ export default {
       return this.secretProjects
         .map((grant) => ({
           project_id: grant.project_id,
+          unattended: grant.unattended === true,
           scopes: grant.scopeKeys.map((key) => byKey[key]).filter((scope) => scope)
             .map((scope) => ({
               project_id: scope.project_id,

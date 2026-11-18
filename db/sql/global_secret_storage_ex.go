@@ -188,6 +188,7 @@ func (d *SqlDb) fillGlobalSecretStorageProjects(storage *db.GlobalSecretStorage)
 
 type globalSecretStorageSecretProjectRow struct {
 	ProjectID   int    `db:"project_id"`
+	Unattended  bool   `db:"unattended"`
 	Project     string `db:"scope_project"`
 	Environment string `db:"scope_environment"`
 	Path        string `db:"scope_path"`
@@ -196,7 +197,7 @@ type globalSecretStorageSecretProjectRow struct {
 // globalSecretStorageSecretProjects groups the scope rows of a storage by
 // project, in project order; projectID > 0 keeps only that project.
 func (d *SqlDb) globalSecretStorageSecretProjects(storageID int, projectID int) ([]db.GlobalSecretStorageSecretProject, error) {
-	query := "select project_id, scope_project, scope_environment, scope_path from global_secret_storage_secret_project where storage_id=?"
+	query := "select project_id, unattended, scope_project, scope_environment, scope_path from global_secret_storage_secret_project where storage_id=?"
 	args := []any{storageID}
 	if projectID > 0 {
 		query += " and project_id=?"
@@ -210,7 +211,7 @@ func (d *SqlDb) globalSecretStorageSecretProjects(storageID int, projectID int) 
 	for _, row := range rows {
 		scope := db.GlobalSecretStorageScope{ProjectID: row.Project, Environment: row.Environment, Path: row.Path}
 		if len(projects) == 0 || projects[len(projects)-1].ProjectID != row.ProjectID {
-			projects = append(projects, db.GlobalSecretStorageSecretProject{ProjectID: row.ProjectID})
+			projects = append(projects, db.GlobalSecretStorageSecretProject{ProjectID: row.ProjectID, Unattended: row.Unattended})
 		}
 		last := &projects[len(projects)-1]
 		last.Scopes = append(last.Scopes, scope)
@@ -228,8 +229,8 @@ func (d *SqlDb) replaceGlobalSecretStorageSecretProjectsTx(tx gorp.SqlExecutor, 
 		}
 		for _, scope := range project.Scopes {
 			if _, err := tx.Exec(d.PrepareQuery(
-				"insert into global_secret_storage_secret_project (storage_id, project_id, scope_project, scope_environment, scope_path) values (?, ?, ?, ?, ?)"),
-				storageID, project.ProjectID, scope.ProjectID, scope.Environment, scope.Path); err != nil {
+				"insert into global_secret_storage_secret_project (storage_id, project_id, unattended, scope_project, scope_environment, scope_path) values (?, ?, ?, ?, ?, ?)"),
+				storageID, project.ProjectID, project.Unattended, scope.ProjectID, scope.Environment, scope.Path); err != nil {
 				return err
 			}
 		}

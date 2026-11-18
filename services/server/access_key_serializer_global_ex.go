@@ -85,7 +85,7 @@ func (d *globalStorageKeyDeserializer) DeserializeSecret(key *db.AccessKey) (str
 	}
 	reader := NewProjectSecretSourceService(repo, nil,
 		NewGlobalCredentialProviderRouter(nil, repo, d.encryption, pro.NewGlobalKVStore()))
-	value, err := reader.ReadProjectSecret(context.Background(), *key.ProjectID, reference)
+	value, err := reader.ReadProjectSecret(context.Background(), *key.ProjectID, reference, false)
 	if err != nil {
 		return "", unavailable
 	}

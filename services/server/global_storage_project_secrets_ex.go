@@ -50,7 +50,7 @@ func normalizeGlobalSecretStorageSecretProjects(
 				return nil, common_errors.NewValidationError("a project scope must lie inside one of the storage's scopes")
 			}
 		}
-		result = append(result, db.GlobalSecretStorageSecretProject{ProjectID: project.ProjectID, Scopes: scopes})
+		result = append(result, db.GlobalSecretStorageSecretProject{ProjectID: project.ProjectID, Scopes: scopes, Unattended: project.Unattended})
 	}
 	sort.Slice(result, func(left, right int) bool { return result[left].ProjectID < result[right].ProjectID })
 	return result, nil
@@ -102,7 +102,9 @@ type ProjectSecretSourceService interface {
 	// now; it reads nothing.
 	AuthorizeProjectSecret(projectID int, reference db.GlobalCredentialExternalReference) error
 	// ReadProjectSecret authorizes the reference again and reads its value.
-	ReadProjectSecret(ctx context.Context, projectID int, reference db.GlobalCredentialExternalReference) ([]byte, error)
+	// unattended reads (schedules, integrations) also need the grant's
+	// unattended permission.
+	ReadProjectSecret(ctx context.Context, projectID int, reference db.GlobalCredentialExternalReference, unattended bool) ([]byte, error)
 }
 
 // ErrProjectSecretNotGranted is returned for every reference the project may
@@ -176,6 +178,10 @@ func (s *projectSecretSourceService) BrowseProjectSecretSource(
 }
 
 func (s *projectSecretSourceService) AuthorizeProjectSecret(projectID int, reference db.GlobalCredentialExternalReference) error {
+	return s.authorize(projectID, reference, false)
+}
+
+func (s *projectSecretSourceService) authorize(projectID int, reference db.GlobalCredentialExternalReference, unattended bool) error {
 	if db.ValidateGlobalStorageSecretReference(reference) != nil {
 		return ErrProjectSecretNotGranted
 	}
@@ -186,6 +192,9 @@ func (s *projectSecretSourceService) AuthorizeProjectSecret(projectID int, refer
 	if !strings.EqualFold(string(storage.Type), reference.Provider) {
 		return ErrProjectSecretNotGranted
 	}
+	if unattended && !projectGrantAllowsUnattended(storage, projectID) {
+		return ErrProjectSecretNotGranted
+	}
 	for _, scope := range scopes {
 		if scope.Admits(reference) {
 			return nil
@@ -194,8 +203,20 @@ func (s *projectSecretSourceService) AuthorizeProjectSecret(projectID int, refer
 	return ErrProjectSecretNotGranted
 }
 
-func (s *projectSecretSourceService) ReadProjectSecret(ctx context.Context, projectID int, reference db.GlobalCredentialExternalReference) ([]byte, error) {
-	if err := s.AuthorizeProjectSecret(projectID, reference); err != nil {
+func projectGrantAllowsUnattended(storage db.GlobalSecretStorage, projectID int) bool {
+	for _, project := range storage.SecretProjects {
+		if project.ProjectID == projectID {
+			return project.Unattended
+		}
+	}
+	return false
+}
+
+// ReadProjectSecret authorizes the reference, reads it, and authorizes it
+// once more afterwards: a grant removed or narrowed while the store answered
+// must not let that answer through.
+func (s *projectSecretSourceService) ReadProjectSecret(ctx context.Context, projectID int, reference db.GlobalCredentialExternalReference, unattended bool) ([]byte, error) {
+	if err := s.authorize(projectID, reference, unattended); err != nil {
 		return nil, err
 	}
 	if s.reader == nil {
@@ -203,6 +224,10 @@ func (s *projectSecretSourceService) ReadProjectSecret(ctx context.Context, proj
 	}
 	result, err := s.reader.ResolveGlobalCredentialExternal(ctx, reference)
 	if err != nil {
+		return nil, err
+	}
+	if err = s.authorize(projectID, reference, unattended); err != nil {
+		zeroBytes(result.Value)
 		return nil, err
 	}
 	return result.Value, nil
