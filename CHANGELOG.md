@@ -12,6 +12,46 @@ release, so every release needs its section here before the tag is pushed.
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- EX migration `2.20.18-ex1.6` adds the tables
+  `global_secret_storage_secret_project` and `project__environment_storage_secret`.
+- `DELETE /api/global-credentials/{id}` now requires `confirm_name` with the
+  credential's current name and deletes its grants in the same step; the
+  credential no longer has to be disabled first. New routes:
+  `GET /api/global-credentials/{id}/dependents`,
+  `GET /api/project/{id}/global-secret-sources` and
+  `GET /api/project/{id}/global-secret-sources/{provider_id}/browse`.
+- Variable Group `credentials` entries can carry `secret` (a storage secret
+  reference) with `credential_id` 0. Key Store keys accept
+  `source_storage_type: global`.
+- Creating a task through the API ignores client-supplied `schedule_id` and
+  `integration_id`.
+
+### Added
+
+- A global secret storage can grant projects direct secret reads, each limited
+  to scopes inside the storage's own. In a granted project, Variable Groups and
+  Key Store keys pick a secret straight from the storage in the secret browser,
+  without one global credential per secret. Tasks read it at dispatch for a
+  person allowed to consume granted credentials; schedules and integrations
+  only where the grant allows unattended use.
+
+### Changed
+
+- Deleting a global credential lists its grants and the Variable Group
+  references it leaves broken, asks for its name and removes the grants with
+  it. The references stay, are marked as broken in the Variable Group and
+  block a task until a credential is chosen again.
+- Every dialog built for the fork uses the upstream dialog frame: icon and
+  close button in the title, text buttons, translated text and errors shown in
+  the dialog.
+
+### Fixed
+
+- A rerun of a task stayed waiting forever because it carried the earlier
+  task's end time and runner assignment.
+
 ## [v2.20.24-ex.2.1.11] - 2026-11-16
 
 Based on upstream Semaphore UI release v2.20.24. Secret stores are browsed by
