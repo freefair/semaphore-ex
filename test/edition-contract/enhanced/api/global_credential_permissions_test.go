@@ -88,7 +88,11 @@ func TestGlobalCredentialRoutesEnforceSeparatedPermissions(t *testing.T) {
 	require.Equal(t, http.StatusOK, serve(metadataToken, http.MethodGet, credentialPath(metadataCredential.ID), "").Code)
 	require.Equal(t, http.StatusOK, serve(metadataToken, http.MethodPut, credentialPath(metadataCredential.ID), `{"display_name":"Metadata updated","revision":1}`).Code)
 	require.Equal(t, http.StatusOK, serve(metadataToken, http.MethodPost, credentialPath(metadataCredential.ID)+"/enabled", `{"enabled":false,"revision":2}`).Code)
-	require.Equal(t, http.StatusNoContent, serve(metadataToken, http.MethodDelete, credentialPath(metadataCredential.ID)+"?expected_revision=3", "").Code)
+	assert.Equal(t, http.StatusBadRequest, serve(metadataToken, http.MethodDelete, credentialPath(metadataCredential.ID)+"?expected_revision=3", "").Code,
+		"a deletion is confirmed with the credential's name")
+	assert.Equal(t, http.StatusForbidden, serve(metadataToken, http.MethodGet, credentialPath(metadataCredential.ID)+"/dependents", "").Code,
+		"project and Variable Group names need the grant permission too")
+	require.Equal(t, http.StatusNoContent, serve(metadataToken, http.MethodDelete, credentialPath(metadataCredential.ID)+"?expected_revision=3&confirm_name=Metadata+updated", "").Code)
 	assert.Equal(t, http.StatusForbidden, serve(metadataToken, http.MethodPost, credentialPath(rotateCredential.ID)+"/rotate", `{"revision":1,"material":`+externalMaterial+`}`).Code)
 	assert.Equal(t, http.StatusForbidden, serve(metadataToken, http.MethodGet, credentialPath(grantCredential.ID)+"/grants", "").Code)
 	assert.Equal(t, http.StatusForbidden, serve(metadataToken, http.MethodPost, "/api/global-credentials", createBody).Code)
