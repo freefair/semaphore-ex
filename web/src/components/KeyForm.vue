@@ -564,10 +564,15 @@ export default {
 
     // Project storages and the global storages that grant this project
     // secrets share one list; a global one is chosen by its provider identity.
+    // A key is read without knowing who started the task, so only grants that
+    // allow schedules and integrations are offered; a key's current source
+    // stays listed so it can be seen and changed.
     storageChoices() {
+      const current = this.globalForm && this.globalForm.providerId;
       return [
         ...this.runtimeSecretStorages,
-        ...this.globalSources.map((source) => ({
+        ...this.globalSources.filter((source) => source.unattended
+          || source.provider_id === current).map((source) => ({
           id: `global:${source.provider_id}`,
           name: this.$t('keyGlobalStorage', { name: source.name }),
         })),

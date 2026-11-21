@@ -37,8 +37,17 @@ func normalizeGlobalStorageKeyReference(key *db.AccessKey, storageRepo db.Secret
 		return err
 	}
 	repo, ok := storageRepo.(db.GlobalSecretStorageRepository)
-	if !ok || NewProjectSecretSourceService(repo, nil, nil).AuthorizeProjectSecret(*key.ProjectID, reference) != nil {
+	if !ok {
 		return common_errors.NewValidationError("the secret is not granted to this project")
+	}
+	sources := NewProjectSecretSourceService(repo, nil, nil)
+	if sources.AuthorizeProjectSecret(*key.ProjectID, reference) != nil {
+		return common_errors.NewValidationError("the secret is not granted to this project")
+	}
+	// A key is read without knowing who started the task, so it reads as
+	// unattended use; a key that could never be read is refused here.
+	if sources.AuthorizeUnattendedProjectSecret(*key.ProjectID, reference) != nil {
+		return common_errors.NewValidationError("Key Store keys need a grant that allows schedules and integrations")
 	}
 	encoded, err := json.Marshal(reference)
 	if err != nil {
@@ -85,7 +94,9 @@ func (d *globalStorageKeyDeserializer) DeserializeSecret(key *db.AccessKey) (str
 	}
 	reader := NewProjectSecretSourceService(repo, nil,
 		NewGlobalCredentialProviderRouter(nil, repo, d.encryption, pro.NewGlobalKVStore()))
-	value, err := reader.ReadProjectSecret(context.Background(), *key.ProjectID, reference, false)
+	// Key reads have no task context, so they are unattended: only a grant
+	// that allows schedules and integrations lets them through.
+	value, err := reader.ReadProjectSecret(context.Background(), *key.ProjectID, reference, true)
 	if err != nil {
 		return "", unavailable
 	}

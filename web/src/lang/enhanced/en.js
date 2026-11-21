@@ -1147,4 +1147,5 @@ export default {
   syncHistoryKey: 'Semaphore key',
   syncHistoryRemote: 'Remote reference',
   syncHistoryVersion: 'Version',
+  globalSecretStorageSecretProjectUnattended: 'Schedules, integrations and Key Store',
 };

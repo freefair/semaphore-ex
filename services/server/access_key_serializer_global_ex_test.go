@@ -44,6 +44,19 @@ func TestKeyStoreKeyReadsASecretTheGlobalStorageGrantsTheProject(t *testing.T) {
 	keys := NewAccessKeyService(store, encryption, store)
 	source := db.AccessKeySourceStorageGlobal
 
+	// A key is read without knowing who started the task, so the grant must
+	// allow unattended use before a key may read from the storage at all.
+	_, err = keys.Create(db.AccessKey{
+		Name: "attended only", Type: db.AccessKeyString, ProjectID: &granted.ID,
+		SourceStorageType: &source, SourceStorageKey: globalKeyReference(t, storage.ID, "apps/web"),
+	})
+	require.ErrorContains(t, err, "schedules and integrations")
+	unattended, err := store.GetGlobalSecretStorage(storage.ID)
+	require.NoError(t, err)
+	unattended.SecretProjects[0].Unattended = true
+	_, err = store.UpdateGlobalSecretStorage(unattended, unattended.Revision)
+	require.NoError(t, err)
+
 	created, err := keys.Create(db.AccessKey{
 		Name: "deploy", Type: db.AccessKeyString, ProjectID: &granted.ID, String: "must-not-be-stored",
 		SourceStorageType: &source, SourceStorageKey: globalKeyReference(t, storage.ID, "apps/web"),

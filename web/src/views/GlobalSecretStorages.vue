@@ -455,7 +455,7 @@
               <v-col cols="10" md="2">
                 <v-checkbox
                   v-model="grant.unattended"
-                  :label="$t('gcOpUnattended')"
+                  :label="$t('globalSecretStorageSecretProjectUnattended')"
                   density="compact"
                   hide-details
                   data-testid="global-storage-secret-project-unattended"

@@ -91,6 +91,9 @@ type ProjectSecretSource struct {
 	Name       string                        `json:"name"`
 	Source     string                        `json:"source"`
 	Scopes     []db.GlobalSecretStorageScope `json:"scopes"`
+	// Unattended tells whether schedules, integrations and Key Store keys
+	// may read from the source.
+	Unattended bool `json:"unattended"`
 }
 
 // ProjectSecretSourceService lists, browses and reads the secrets global
@@ -101,6 +104,9 @@ type ProjectSecretSourceService interface {
 	// AuthorizeProjectSecret checks that the project may read the reference
 	// now; it reads nothing.
 	AuthorizeProjectSecret(projectID int, reference db.GlobalCredentialExternalReference) error
+	// AuthorizeUnattendedProjectSecret also requires the grant's unattended
+	// permission, as reads without a starting user do.
+	AuthorizeUnattendedProjectSecret(projectID int, reference db.GlobalCredentialExternalReference) error
 	// ReadProjectSecret authorizes the reference again and reads its value.
 	// unattended reads (schedules, integrations) also need the grant's
 	// unattended permission.
@@ -140,6 +146,7 @@ func (s *projectSecretSourceService) ListProjectSecretSources(projectID int) ([]
 		sources = append(sources, ProjectSecretSource{
 			Provider: string(storage.Type), ProviderID: db.GlobalSecretStorageProviderID(storage.ID),
 			Name: storage.Name, Source: "database", Scopes: scopes,
+			Unattended: projectGrantAllowsUnattended(storage, projectID),
 		})
 	}
 	return sources, nil
@@ -179,6 +186,10 @@ func (s *projectSecretSourceService) BrowseProjectSecretSource(
 
 func (s *projectSecretSourceService) AuthorizeProjectSecret(projectID int, reference db.GlobalCredentialExternalReference) error {
 	return s.authorize(projectID, reference, false)
+}
+
+func (s *projectSecretSourceService) AuthorizeUnattendedProjectSecret(projectID int, reference db.GlobalCredentialExternalReference) error {
+	return s.authorize(projectID, reference, true)
 }
 
 func (s *projectSecretSourceService) authorize(projectID int, reference db.GlobalCredentialExternalReference, unattended bool) error {

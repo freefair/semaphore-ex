@@ -7,6 +7,14 @@ const sources = [{
   name: 'Shared Infisical',
   source: 'database',
   scopes: [{ project_id: 'infra', environment: 'prod', path: 'apps/web' }],
+  unattended: true,
+}, {
+  provider: 'openbao',
+  provider_id: 'storage-3',
+  name: 'Attended only',
+  source: 'database',
+  scopes: [{ project_id: 'secret', environment: '', path: 'apps' }],
+  unattended: false,
 }];
 
 function context(item = {}) {
@@ -24,7 +32,7 @@ function context(item = {}) {
 }
 
 describe('Key Store keys from a global storage', () => {
-  it('lists project storages and granted global storages together', () => {
+  it('offers only global storages whose grant allows reads without a starting user', () => {
     const ctx = context();
     expect(KeyForm.computed.storageChoices.call(ctx)).to.deep.equal([
       { id: 5, type: 'vault', name: 'Project Vault' },

@@ -81,7 +81,7 @@ func TestProjectSecretSourceServiceReadsOnlyInsideTheProjectScopes(t *testing.T)
 		require.NoError(t, err)
 		assert.Equal(t, []ProjectSecretSource{{
 			Provider: "infisical", ProviderID: db.GlobalSecretStorageProviderID(storage.ID), Name: "Shared", Source: "database",
-			Scopes: []db.GlobalSecretStorageScope{{ProjectID: "proj-1", Environment: "prod", Path: "apps/web"}},
+			Scopes: []db.GlobalSecretStorageScope{{ProjectID: "proj-1", Environment: "prod", Path: "apps/web"}}, Unattended: false,
 		}}, listed)
 		none, err := sources.ListProjectSecretSources(other.ID)
 		require.NoError(t, err)

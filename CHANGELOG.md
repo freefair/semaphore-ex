@@ -34,8 +34,8 @@ release, so every release needs its section here before the tag is pushed.
   to scopes inside the storage's own. In a granted project, Variable Groups and
   Key Store keys pick a secret straight from the storage in the secret browser,
   without one global credential per secret. Tasks read it at dispatch for a
-  person allowed to consume granted credentials; schedules and integrations
-  only where the grant allows unattended use.
+  person allowed to consume granted credentials; schedules, integrations and
+  Key Store keys only where the grant allows unattended use.
 
 ### Changed
 
