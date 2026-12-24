@@ -26,7 +26,7 @@
     <v-alert
       :model-value="!!formError"
       color="error"
-      class="pb-2"
+      class="mb-6"
       data-testid="inventoryForm-error"
     >{{ formError }}
     </v-alert>
@@ -108,31 +108,35 @@
       data-testid="inventoryForm-type"
     ></v-select>
 
-    <v-text-field
-      v-model.trim="item.inventory"
-      :label="$t('pathToInventoryFile')"
-      :rules="[v => !!v || $t('path_required')]"
-      required
-      :disabled="formSaving"
-      v-if="item.type === 'file'"
-      variant="outlined"
-      density="compact"
-      data-testid="inventoryForm-inventoryPath"
-    ></v-text-field>
+    <HighlightedCard v-if="item.type === 'file'" class="pb-1">
+      <v-select
+        v-model="item.repository_id"
+        :label="$t('repository')"
+        clearable
+        :items="repositories"
+        item-value="id"
+        item-title="name"
+        :disabled="formSaving"
+        variant="outlined"
+        density="compact"
+        data-testid="inventoryForm-repositoryId"
+      ></v-select>
 
-    <v-select
-      v-model="item.repository_id"
-      :label="$t('repository') + ' (Optional)'"
-      clearable
-      :items="repositories"
-      item-value="id"
-      item-title="name"
-      :disabled="formSaving"
-      v-if="item.type === 'file'"
-      variant="outlined"
-      density="compact"
-      data-testid="inventoryForm-repositoryId"
-    ></v-select>
+      <v-text-field
+        v-model.trim="item.inventory"
+        :label="$t('pathToInventoryFile')"
+        :rules="[v => !!v || $t('path_required'), inventoryPathRule]"
+        required
+        :disabled="formSaving"
+        variant="outlined"
+        density="compact"
+        data-testid="inventoryForm-inventoryPath"
+      ></v-text-field>
+
+      <v-alert density="compact" variant="text" color="info" class="mb-4">
+        {{ $t('inventoryFilePathHelp') }}
+      </v-alert>
+    </HighlightedCard>
 
     <div
       style="position: relative"
@@ -249,6 +253,8 @@ import CodeMirror from 'vue-codemirror6';
 import { EditorView } from '@codemirror/view';
 import codeEditorExtensions from '@/lib/codeEditor';
 import RichEditor from '@/components/RichEditor.vue';
+import { checkInventoryPath } from '@/lib/inventoryPath';
+import HighlightedCard from '@/components/HighlightedCard.vue';
 
 // The editor as CodeMirror 5 drew it in Vuetify 2 (`codemirror.css`): black text on white in the
 // line height of the card text (22 px, not 1.4), lines padded 4 px, a 30 px gutter of #f7f7f7 with
@@ -280,6 +286,7 @@ export default {
   components: {
     RichEditor,
     CodeMirror,
+    HighlightedCard,
   },
 
   props: {
@@ -345,6 +352,19 @@ export default {
   },
 
   methods: {
+    // Tells the same as the API would on save, but names the repository folder
+    // and the path to enter, taken from what was typed.
+    inventoryPathRule(v) {
+      const problem = checkInventoryPath(v);
+      if (problem == null) {
+        return true;
+      }
+      if (problem.reason === 'absolute' && problem.dir != null) {
+        return this.$t('inventory_path_absolute', { dir: problem.dir, file: problem.file });
+      }
+      return this.$t('inventory_path_outside');
+    },
+
     beforeSave() {
       // The repository selector is only shown for "file" inventories; a value
       // left over from a previous type must not be submitted.

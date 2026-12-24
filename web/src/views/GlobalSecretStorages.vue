@@ -505,6 +505,7 @@
 <script>
 import axios from 'axios';
 import { getErrorMessage } from '@/lib/error';
+import { referenceInScope } from '@/components/enhanced/GlobalCredentialReferenceFields.vue';
 import InfisicalPAMStorageFields from '@/components/enhanced/InfisicalPAMStorageFields.vue';
 import RuntimeProviderAuthFields from '@/components/enhanced/RuntimeProviderAuthFields.vue';
 import SecretLocationPicker from '@/components/enhanced/SecretLocationPicker.vue';
@@ -697,8 +698,17 @@ export default {
         ? this.$t('globalSecretStorageScopeProject')
         : this.$t('globalSecretStorageScopeMount');
     },
+    projectScopeCandidates() {
+      const outer = this.form.params.secret_scopes || [];
+      const saved = (this.form.secret_projects || []).flatMap((grant) => grant.scopes || []);
+      // Preserve narrower existing grants only while the current storage still admits them.
+      const candidates = [...outer, ...saved].filter((scope) => referenceInScope({
+        mount: scope.project_id, environment: scope.environment || '', path: scope.path || '',
+      }, outer));
+      return [...new Map(candidates.map((scope) => [this.scopeKey(scope), scope])).values()];
+    },
     scopeChoices() {
-      return (this.form.params.secret_scopes || []).map((scope) => ({
+      return this.projectScopeCandidates.map((scope) => ({
         title: this.scopeLabel(scope), value: this.scopeKey(scope),
       }));
     },
@@ -952,7 +962,7 @@ export default {
     // secretProjectsBody turns the form's scope keys back into scopes; a key
     // whose storage scope was removed in the same edit drops out.
     secretProjectsBody() {
-      const byKey = Object.fromEntries((this.form.params.secret_scopes || [])
+      const byKey = Object.fromEntries(this.projectScopeCandidates
         .map((scope) => [this.scopeKey(scope), scope]));
       return this.secretProjects
         .map((grant) => ({

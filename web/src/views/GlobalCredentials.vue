@@ -334,8 +334,12 @@
           @error="onError"
         >
           <template v-if="deleteTarget">
-            <v-progress-linear v-if="dependents == null" indeterminate class="mb-4" />
-            <template v-else>
+            <v-alert v-if="deleteError" type="error" variant="tonal" class="mb-4"
+                     data-testid="globalCredentialDelete-error">{{ deleteError }}</v-alert>
+            <v-progress-linear
+              v-if="dependents == null && !deleteError" indeterminate class="mb-4"
+            />
+            <template v-if="dependents != null">
               <p class="mb-3">{{ $t('gcDeleteText', { name: deleteTarget.display_name }) }}</p>
 
               <v-alert
@@ -577,6 +581,7 @@ export default {
       deleteDialog: false,
       deleteTarget: null,
       deleteConfirmation: '',
+      deleteError: null,
       dependents: null,
       enabledDialog: false,
       enabledTarget: null,
@@ -794,18 +799,17 @@ export default {
       this.deleteConfirmation = '';
       this.dependents = null;
       this.deleteDialog = true;
-      if (!this.canGrant) {
-        // Without the grant permission project names stay hidden; the counts
-        // of the impact preview describe the deletion instead.
-        await this.loadImpact(item);
-        this.dependents = { restricted: true, grants: [], references: [] };
-        return;
-      }
+      this.deleteError = null;
       try {
+        if (!this.canGrant) {
+          // Project names stay hidden; the impact counts describe the deletion.
+          this.impact = (await axios.get(`/api/global-credentials/${item.id}/impact`)).data;
+          this.dependents = { restricted: true, grants: [], references: [] };
+          return;
+        }
         this.dependents = (await axios.get(`/api/global-credentials/${item.id}/dependents`)).data;
       } catch (error) {
-        this.deleteDialog = false;
-        this.pageError = getErrorMessage(error);
+        this.deleteError = getErrorMessage(error);
       }
     },
     async deleteCredential() {

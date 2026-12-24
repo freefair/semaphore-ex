@@ -730,6 +730,10 @@ func (t *LocalExecutor) resolvePlaybookFile() string {
 func (t *LocalExecutor) resolveInventoryFile() (string, error) {
 	switch t.Inventory.Type {
 	case db.InventoryFile:
+		// Inventories stored before the path was validated are rejected here.
+		if err := db.ValidateInventoryPath(t.Inventory.GetFilename()); err != nil {
+			return "", err
+		}
 		root := t.Repository.GetFullPath(t.Template.ID)
 		if t.Inventory.RepositoryID != nil {
 			root = t.tmpInventoryFullPath()
@@ -1069,6 +1073,9 @@ func (t *LocalExecutor) collectOutputContent(content []byte, terraformOutputs []
 // also performs the SetStatus(running) transition the legacy Run() did inline, since
 // callers driving the lifecycle manually still expect that signal to fire here.
 func (t *LocalExecutor) Prepare(username string, incomingVersion *string, alias string) (err error) {
+	if err = t.validateLocalRepositoryPaths(); err != nil {
+		return err
+	}
 	if t.prepared {
 		return nil
 	}

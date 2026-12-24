@@ -56,7 +56,6 @@
           <v-alert
             :model-value="!!formError"
             color="error"
-            class="pb-2"
             data-testid="user-error"
           >{{ formError }}</v-alert>
 

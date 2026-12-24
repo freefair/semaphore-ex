@@ -5931,6 +5931,12 @@ symbols:
   - name: db:ValidateOptionKey
     signature: func(key string) error
     implementation: core
+  - name: db:ValidateInventoryPath
+    signature: func(file string) error
+    implementation: core
+    behavior_tests:
+    - db/inventory_path_test.go::TestValidateInventoryPath
+    - services/tasks/local_executor_test.go::TestGetPlaybookArgs_RejectsInventoryOutsideRepository
   - name: db:ValidatePlaybookPath
     signature: func(playbook string, objectName string) error
     implementation: core

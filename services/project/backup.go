@@ -615,7 +615,18 @@ func GetBackup(projectID int, store db.Store, workflowStore db.WorkflowManager) 
 }
 
 func (b *BackupFormat) Marshal() (res string, err error) {
-	data, err := marshalValue(reflect.ValueOf(b))
+	// Global storage grants are not portable across project backups. Preserve
+	// a value-free placeholder so references to the key can still be restored.
+	snapshot := *b
+	snapshot.Keys = append([]BackupAccessKey(nil), b.Keys...)
+	for i := range snapshot.Keys {
+		key := &snapshot.Keys[i].AccessKey
+		if key.SourceStorageType != nil && *key.SourceStorageType == db.AccessKeySourceStorageGlobal {
+			key.SourceStorageType = nil
+			key.SourceStorageKey = nil
+		}
+	}
+	data, err := marshalValue(reflect.ValueOf(&snapshot))
 	if err != nil {
 		return
 	}

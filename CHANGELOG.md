@@ -28,6 +28,20 @@ release, so every release needs its section here before the tag is pushed.
 - Creating a task through the API ignores client-supplied `schedule_id` and
   `integration_id`.
 
+### Security
+
+- Validate file inventory paths on create, update and execution using both POSIX
+  and Windows interpretations. Absolute paths and repository escapes are rejected.
+  Select a local repository and a relative inventory path for files on the server.
+- Enforce `dirs.repos` for local template and inventory repositories before local
+  and container preparation, while ignoring inactive inventory repository links.
+  The check is lexical and does not provide filesystem or symlink isolation.
+- Omit global secret-storage key references from project backups. Restored keys
+  remain empty placeholders until an authorized user binds them again.
+- Update Go to 1.26.12, x/net to 0.64.0 and OpenTelemetry to 1.47.0, with required
+  transitive updates, to address reachable dependency advisories.
+- Update axios to 1.22.0, Vue I18n to 11.4.22 and Vite to 8.3.7.
+
 ### Added
 
 - A global secret storage can grant projects direct secret reads, each limited
@@ -51,6 +65,13 @@ release, so every release needs its section here before the tag is pushed.
 
 - A rerun of a task stayed waiting forever because it carried the earlier
   task's end time and runner assignment.
+
+- Preserve existing narrower project secret scopes when editing their global
+  storage, without widening grants after a connection scope is removed.
+- Keep failed credential-deletion previews inside the confirmation dialog and
+  prevent deletion until the preview has loaded.
+- Port upstream inventory validation guidance and alert spacing to the fork UI.
+- Refresh production third-party attributions using the full-product Go workspace.
 
 ## [v2.20.24-ex.2.1.11] - 2026-11-16
 

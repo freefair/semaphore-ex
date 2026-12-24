@@ -107,6 +107,9 @@ func (p ContainerTaskPlan) Command(stage ContainerTaskStage) []string {
 // credentials as local execution, but leaves dependency installation and task
 // commands to the isolated container.
 func (t *LocalExecutor) PrepareContainerTask(username string, incomingVersion *string, alias string) (*ContainerTaskPlan, error) {
+	if err := t.validateLocalRepositoryPaths(); err != nil {
+		return nil, err
+	}
 	if !t.ensureStopCh() {
 		return nil, context.Canceled
 	}

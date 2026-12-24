@@ -303,6 +303,28 @@ describe('Global credential administration', () => {
     expect(context.impact.active_grant_count).to.equal(2);
   });
 
+  [true, false].forEach((canGrant) => {
+    it(`keeps a failed deletion preview in its dialog (grant permission: ${canGrant})`, async () => {
+      axios.get = async () => { throw new Error('Preview unavailable'); };
+      const context = {
+        canGrant,
+        deleteDialog: false,
+        deleteTarget: null,
+        deleteConfirmation: '',
+        dependents: null,
+        deleteError: null,
+        pageError: null,
+        loadImpact: GlobalCredentials.methods.loadImpact,
+      };
+      await GlobalCredentials.methods.openDelete.call(context, { id: 9, display_name: 'Registry' });
+      expect(context.deleteDialog).to.equal(true);
+      expect(context.dependents).to.equal(null);
+      expect(context.deleteError).to.equal('Preview unavailable');
+      expect(context.pageError).to.equal(null);
+      expect(GlobalCredentials.computed.deleteConfirmed.call(context)).to.equal(false);
+    });
+  });
+
   it('deletes with the revision and the typed name', async () => {
     let deleted;
     axios.delete = async (url) => { deleted = url; };

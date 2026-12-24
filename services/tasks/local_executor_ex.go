@@ -16,6 +16,10 @@ func (t *LocalExecutor) prepare(username string, incomingVersion *string, alias 
 		return nil
 	}
 
+	if err = t.validateLocalRepositoryPaths(); err != nil {
+		return err
+	}
+
 	t.SetStatus(task_logger.TaskRunningStatus) // It is required for local mode. Don't delete
 
 	// Defense in depth: reject playbook paths pointing outside the repository
@@ -198,4 +202,16 @@ func terraformBackendProcessEnvironment(terraformApp bool, environment, backend 
 		return environment
 	}
 	return append(environment, backend...)
+}
+
+// validateLocalRepositoryPaths applies the same configured boundary to both
+// checkouts, regardless of which task executor prepares them.
+func (t *LocalExecutor) validateLocalRepositoryPaths() error {
+	if err := t.Repository.ValidateLocalPath(); err != nil {
+		return err
+	}
+	if t.Inventory.Type == db.InventoryFile && t.Inventory.RepositoryID != nil && t.Inventory.Repository != nil {
+		return t.Inventory.Repository.ValidateLocalPath()
+	}
+	return nil
 }

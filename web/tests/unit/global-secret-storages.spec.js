@@ -93,6 +93,25 @@ describe('global secret storages', () => {
     ]);
   });
 
+  it('preserves narrower saved project scopes without widening them on edit', async () => {
+    const inner = { project_id: 'infra', environment: 'prod', path: 'apps/web' };
+    wrapper = mount(Host, { global });
+    await flush();
+    wrapper.vm.openEditor({
+      ...storage,
+      params: { ...storage.params, secret_scopes: [{ ...inner, path: 'apps' }] },
+      secret_projects: [{ project_id: 7, scopes: [inner], unattended: true }],
+    });
+    expect(wrapper.vm.scopeChoices.map((choice) => choice.value)).to.include('infra|prod|apps/web');
+    await wrapper.vm.save();
+    const put = http.requests.find((req) => req.method === 'put');
+    expect(put.data.secret_projects).to.deep.equal([
+      { project_id: 7, scopes: [inner], unattended: true },
+    ]);
+    wrapper.vm.form.params.secret_scopes = [{ ...inner, path: 'apps/api' }];
+    expect(wrapper.vm.secretProjectsBody()[0].scopes).to.deep.equal([]);
+  });
+
   it('refuses to save while a picked scope was not added', async () => {
     // The open scope editor browses the draft connection; nothing is found.
     saveResponse = (req) => (req.url.endsWith('/browse') ? [] : req.data);
