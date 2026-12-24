@@ -12,6 +12,12 @@ release, so every release needs its section here before the tag is pushed.
 
 ## [Unreleased]
 
+## [v2.20.26-ex.2.1.12] - 2026-12-24
+
+Based on upstream Semaphore UI release v2.20.26. Includes the reviewed direct
+project secret reads, credential deletion and dialog changes, inventory path
+validation, and release dependency security updates.
+
 ### Upgrade notes
 
 - EX migration `2.20.18-ex1.6` adds the tables

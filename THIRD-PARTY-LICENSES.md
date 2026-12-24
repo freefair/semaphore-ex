@@ -2,7 +2,7 @@
 
 Semaphore EX is built on the work of many open-source projects. This document identifies every third-party component distributed with Semaphore EX, in compliance with the attribution requirements of the respective licenses.
 
-_Generated on **2026-12-24 13:12 UTC** by `scripts/collect_licenses.sh`._
+_Generated on **2026-12-24 13:39 UTC** by `scripts/collect_licenses.sh`._
 
 To regenerate this file, run:
 
@@ -13,19 +13,19 @@ scripts/generate_md.py .licenses-cache/ > THIRD-PARTY-LICENSES.md
 ```
 
 ## Summary
-This document lists **246** third-party components distributed with Semaphore EX, grouped by ecosystem.
+This document lists **249** third-party components distributed with Semaphore EX, grouped by ecosystem.
 
 | Ecosystem | Components |
 |-----------|------------|
-| Go (backend) | 127 |
+| Go (backend) | 130 |
 | npm (frontend) | 119 |
 
 ### License distribution
 
 | License | Count |
 |---------|-------|
-| MIT | 143 |
-| Apache-2.0 | 62 |
+| MIT | 144 |
+| Apache-2.0 | 64 |
 | BSD-3-Clause | 29 |
 | BSD-2-Clause | 5 |
 | MPL-2.0 | 4 |
@@ -91,6 +91,7 @@ Modules statically linked into the Semaphore EX server binary. Sourced from `go.
 | `github.com/gorilla/mux` | v1.8.1 | BSD-3-Clause | [link](https://github.com/gorilla/mux/blob/v1.8.1/LICENSE) |
 | `github.com/gorilla/securecookie` | v1.1.2 | BSD-3-Clause | [link](https://github.com/gorilla/securecookie/blob/v1.1.2/LICENSE) |
 | `github.com/gorilla/websocket` | v1.5.4-0.20250319132907-e064f32e3674 | BSD-2-Clause | [link](https://github.com/gorilla/websocket/blob/e064f32e3674/LICENSE) |
+| `github.com/inconshreveable/mousetrap` | v1.1.0 | Apache-2.0 | [link](https://github.com/inconshreveable/mousetrap/blob/v1.1.0/LICENSE) |
 | `github.com/jbenet/go-context` | v0.0.0-20150711004518-d14ea06fba99 | MIT | [link](https://github.com/jbenet/go-context/blob/d14ea06fba99/LICENSE) |
 | `github.com/json-iterator/go` | v1.1.12 | MIT | [link](https://github.com/json-iterator/go/blob/v1.1.12/LICENSE) |
 | `github.com/kevinburke/ssh_config` | v1.6.0 | MIT | [link](https://github.com/kevinburke/ssh_config/blob/v1.6.0/LICENSE) |
@@ -100,6 +101,7 @@ Modules statically linked into the Semaphore EX server binary. Sourced from `go.
 | `github.com/lib/pq` | v1.12.3 | MIT | [link](https://github.com/lib/pq/blob/v1.12.3/LICENSE) |
 | `github.com/Masterminds/squirrel` | v1.5.4 | MIT | [link](https://github.com/Masterminds/squirrel/blob/v1.5.4/LICENSE) |
 | `github.com/mattn/go-isatty` | v0.0.24 | MIT | [link](https://github.com/mattn/go-isatty/blob/v0.0.24/LICENSE) |
+| `github.com/Microsoft/go-winio` | v0.6.2 | MIT | [link](https://github.com/Microsoft/go-winio/blob/v0.6.2/LICENSE) |
 | `github.com/moby/docker-image-spec` | v1.3.1 | Apache-2.0 | [link](https://github.com/moby/docker-image-spec/blob/v1.3.1/LICENSE) |
 | `github.com/moby/moby/api` | v1.55.0 | Apache-2.0 | [link](https://github.com/moby/moby/blob/api/v1.55.0/api/LICENSE) |
 | `github.com/moby/moby/client` | v0.5.1 | Apache-2.0 | [link](https://github.com/moby/moby/blob/client/v0.5.1/client/LICENSE) |
@@ -115,6 +117,7 @@ Modules statically linked into the Semaphore EX server binary. Sourced from `go.
 | `github.com/prometheus/client_golang` | v1.23.2 | BSD-3-Clause | [link](https://github.com/prometheus/client_golang/blob/v1.23.2/internal/github.com/golang/gddo/LICENSE) |
 | `github.com/prometheus/client_model` | v0.6.2 | Apache-2.0 | [link](https://github.com/prometheus/client_model/blob/v0.6.2/LICENSE) |
 | `github.com/prometheus/common` | v0.66.1 | Apache-2.0 | [link](https://github.com/prometheus/common/blob/v0.66.1/LICENSE) |
+| `github.com/prometheus/procfs` | v0.16.1 | Apache-2.0 | [link](https://github.com/prometheus/procfs/blob/v0.16.1/LICENSE) |
 | `github.com/ProtonMail/go-crypto` | v1.4.1 | BSD-3-Clause | [link](https://github.com/ProtonMail/go-crypto/blob/v1.4.1/LICENSE) |
 | `github.com/redis/go-redis/v9` | v9.22.0 | BSD-2-Clause | [link](https://github.com/redis/go-redis/blob/v9.22.0/LICENSE) |
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | [link](https://github.com/remyoudompheng/bigfft/blob/24d4a6f8daec/LICENSE) |
